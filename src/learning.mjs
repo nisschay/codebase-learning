@@ -17,8 +17,9 @@ export const STYLES = {
   },
   example: {
     label: 'Worked example',
-    hint: 'One concrete, realistic input followed all the way through, showing the actual data at each step.',
-    guide: 'Pick one concrete, realistic example input and name it in the intro. Follow it through, and at every stop show what that example looks like right now (table rows with plausible values, the request or event as it is on the wire). Never switch to abstract talk when the example could show it.',
+    hint: 'One real input followed all the way through, with the values a real run printed at each step.',
+    guide: 'Pick one concrete input that a real test already feeds this code, and name it in the intro. Run that test with probes at the stops that matter, and at each of those stops show what was printed with a `values` visual: real values, never invented ones. Keep the same labels from stop to stop so the viewer sees the data change. Probe several stops in one run when you can.',
+    runs: true, needs: { values: 2 },
   },
   socratic: {
     label: 'Socratic',
@@ -34,6 +35,12 @@ export const STYLES = {
     label: 'What can go wrong',
     hint: 'Failure paths first: retries, timeouts, disconnects, races, bad input, and how the code handles each.',
     guide: 'Briefly show the happy path, then spend most of the video on how it fails: retries, duplicate requests, timeouts, disconnects, concurrent workers, bad input, third-party errors. For each, show the code that handles it and what the user would see.',
+  },
+  breaks: {
+    label: 'What breaks without it',
+    hint: 'Delete the important lines one at a time, run the tests, and see what fails and what nothing protects.',
+    guide: 'Show briefly what the code does. Then pick the 2 to 4 lines or blocks that look most important (guards, checks, cleanup, retries, ordering) and for each: what it is for, then a `verdict` scene from a real run with those lines deleted and the tests run as committed and without them. A run where nothing fails is a finding, not a failure: say the lines are unprotected and what a test for them would check. Close with what is protected and what is not.',
+    runs: true, needs: { verdict: 2 },
   },
   rebuild: {
     label: 'Build it up from scratch',
@@ -80,7 +87,7 @@ export function schemaFor(brief) {
 
 export function limitsFor(brief) {
   const d = DEPTHS[brief.depth];
-  return { words: [Math.round(d.words[0] * 0.7), Math.round(d.words[1] * 1.15)], codeLines: d.codeLines + 2, codeOptional: brief.audience === 'non-eng' };
+  return { words: [Math.round(d.words[0] * 0.7), Math.round(d.words[1] * 1.15)], codeLines: d.codeLines + 2, codeOptional: brief.audience === 'non-eng', needs: STYLES[brief.style].needs || {} };
 }
 
 // The research prompt: the fixed rules in prompts/research.md plus everything the viewer chose.
@@ -97,6 +104,7 @@ export function researchPrompt(brief, ctx) {
   if (brief.skip) lines.push(`- Leave out: ${brief.skip}.`);
   if (brief.quiz && brief.style !== 'recall') lines.push('- Before the outro, add 2 or 3 `question` scenes that quiz the key ideas, each with 3 choices and one correct answer.');
   let template = fs.readFileSync(path.join(ROOT, 'prompts', 'research.md'), 'utf8');
+  if (st.runs && !ctx.source) template = template.replace('## Code ranges', fs.readFileSync(path.join(ROOT, 'prompts', 'real-runs.md'), 'utf8') + '\n## Code ranges');
   if (ctx.source) {
     // Same rules for how the video looks; the opening and the code-range rules depend on what the video is about.
     const read = (f) => fs.readFileSync(path.join(ROOT, 'prompts', f), 'utf8');

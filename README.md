@@ -46,7 +46,9 @@ learn-code --repo . --question "How does a message reach the model?" --style tou
 
 | Kind | Flag |
 | --- | --- |
-| A part of the code | `--question "..."` with `--style tour`, `bigpicture`, `example`, `socratic`, `why`, `failure`, `rebuild` or `recall` |
+| A part of the code | `--question "..."` with `--style tour`, `bigpicture`, `socratic`, `why`, `failure`, `rebuild` or `recall` |
+| One real input, with the values a real run printed at each step | `--style example` |
+| What breaks when you delete the important lines, from real test runs | `--style breaks` |
 | A pull request or stack | `--pr 644` |
 | What changed recently | `--changes 7d` |
 | How a file got this way | `--history path/to/file` |

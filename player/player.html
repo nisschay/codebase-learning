@@ -69,6 +69,23 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--paper);col
 .cmp .cl{padding:0 20px;display:flex;align-items:center;font-size:21px;line-height:1.25;border-top:2px solid var(--paper2)}
 .chno{position:absolute;left:0;top:-10px;font-family:Archivo,sans-serif;font-weight:800;font-size:220px;line-height:1;color:var(--line);letter-spacing:-.04em}
 .tour .tr{display:grid;grid-template-columns:40px 330px 1fr;gap:12px;padding:9px 0;border-top:2px solid var(--paper);font-size:22px;align-items:baseline}
+.p-ok{background:#DDF3EA;color:#0B6B4B}
+.pill.ic{display:inline-flex;align-items:center;gap:8px}.pill.ic svg{width:18px;height:18px;flex:none}
+.vcard{position:absolute;left:0;top:0;width:700px;background:var(--code);color:var(--codeink);border-radius:18px;padding:22px 26px 12px;box-shadow:0 18px 40px rgba(22,24,29,.18)}
+.vcard .lab{font-size:16px;font-weight:600;color:var(--train);text-transform:uppercase;letter-spacing:.08em;line-height:1.3}
+.vcard .run{font-size:20px;line-height:1.3;color:#C9C3B6;margin:4px 0 12px;overflow-wrap:anywhere}
+.vrow{display:grid;grid-template-columns:220px 1fr;gap:20px;padding:11px 0;border-top:2px solid #272B33;align-items:baseline}
+.vrow .vl{font-size:20px;font-weight:600;line-height:1.3;color:#C9C3B6}
+.vrow .vv{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-size:19px;line-height:27px;overflow-wrap:anywhere;word-break:break-all}
+.vrow .vv s{display:block;color:#7D786E;text-decoration-thickness:2px;margin-bottom:3px}
+.vrow .vv b{font-weight:600;color:var(--train);background:var(--hl,transparent);box-shadow:-5px 0 0 var(--hl,transparent),5px 0 0 var(--hl,transparent);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.vstack{position:absolute;left:0;top:0;width:700px;display:flex;flex-direction:column;gap:12px}
+.vstack .vr{position:relative;top:auto;height:64px;flex:none}
+.vrun{font-size:18px;line-height:1.3;color:var(--mute);overflow-wrap:anywhere}
+.vnames{margin-top:-12px;padding:12px 24px 14px 58px;border-radius:0 0 16px 16px;background:#FBE0DE;color:#B42318;font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-size:18px;line-height:27px;overflow-wrap:anywhere}
+.vbanner{margin-top:8px;border-radius:16px;padding:20px 28px;border-left:10px solid var(--train);background:#FFE6D6;color:#B4470C}
+.vbanner.bad{border-left-color:#DC4637;background:#FBE0DE;color:#B42318}
+.vbanner .big{font-family:Archivo,sans-serif;font-weight:800;font-size:38px;line-height:1.14;letter-spacing:-.01em}
 </style></head>
 <body><div id="stage">
   <div id="hdr"><span class="mono" id="hdrL"></span><span id="hdrR"></span></div>
@@ -198,12 +215,13 @@ function codeCard(sc) {
   }).join('');
   // Line numbers past 999 need a wider gutter, or they wrap.
   const digits = String(Math.max(...sc.excerpt.map(e => e.start + e.lines.length - 1))).length;
-  return h('<div class="code" style="--gut:' + Math.max(56, 16 + digits * 12) + 'px">' + fileHead(sc.excerpt[0]) + parts + '</div>');
+  return h('<div class="code" style="--gut:' + Math.max(56, 28 + digits * 11) + 'px">' + fileHead(sc.excerpt[0]) + parts + '</div>');
 }
 
 /* ---- visuals: build(box, visual, scene) returns draw(lt, f), f = fraction of the narration spoken ---- */
 // A cue is a phrase from `say`; it fires slightly before the voice reaches it. Missing cues fall back to even spacing.
-const cueAt = (sc, cue, dflt) => { if (cue) { const i = sc.say.toLowerCase().indexOf(cue.toLowerCase()); if (i >= 0) return Math.max(0.02, (i / sc.say.length) * (sc.sayEnd || 1) - 0.02); } return dflt * (sc.sayEnd || 1); };
+// A cue on the say's last words would start its reveal as the voice stops, so every reveal (0.08 long) starts by 0.86.
+const cueAt = (sc, cue, dflt) => { const end = sc.sayEnd || 1; if (cue) { const i = sc.say.toLowerCase().indexOf(cue.toLowerCase()); if (i >= 0) return Math.min(0.86 * end, Math.max(0.02, (i / sc.say.length) * end - 0.02)); } return dflt * end; };
 const spread = (n, k, a = 0.12, b = 0.8) => a + (b - a) * (k / Math.max(1, n));
 const chipHtml = (text, top, cls = '') => '<div class="chip v-chip ' + cls + (looksLikeCode(text) ? ' mono' : '') + '" style="top:' + top + 'px">' + esc(text) + '</div>';
 
@@ -331,6 +349,31 @@ V.question = (box, v, sc) => {
     if (ans) show(ans, eo(rev), 12);
   };
 };
+V.values = (box, v, sc) => {
+  const items = v.items || [], n = items.length;
+  // prepare() gives an item `was` when the same run printed something else for it in an earlier scene.
+  box.innerHTML = '<div class="vcard v-card"><div class="lab">Printed by a real run</div><div class="run v-run">' + esc(v.run || '') + '</div>' +
+    items.map(it => { const old = it.was, ch = old != null;
+      return '<div class="vrow v-row"><span class="vl">' + esc(it.label) + '</span><span class="vv">' + (ch ? '<s>' + esc(old) + '</s> <b>' + esc(it.value) + '</b>' : esc(it.value)) + '</span></div>'; }).join('') + '</div>';
+  const card = box.querySelector('.v-card'), rs = [...box.querySelectorAll('.v-row')], hl = [...box.querySelectorAll('.vv b')];
+  const at = items.map((it, k) => cueAt(sc, it.cue, spread(n, k, 0.15, 0.75)));
+  return (lt, f) => { show(card, eo(seg(lt, 0.2, 0.8)), 30); rs.forEach((r, k) => show(r, eo(seg(f, at[k], at[k] + 0.08)), 10)); hl.forEach(b => { const k = rs.indexOf(b.closest('.v-row')); b.style.setProperty('--hl', 'rgba(255,107,26,' + (0.18 * eo(seg(f, at[k] + 0.04, at[k] + 0.12))).toFixed(3) + ')'); }); };
+};
+V.verdict = (box, v, sc) => {
+  const fails = !!v.fails, failing = v.failing || [];
+  const ok = '<svg viewBox="0 0 18 18"><path d="M3 9.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const no = '<svg viewBox="0 0 18 18"><path d="M4 4l10 10M14 4L4 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
+  const row = (top, label, pill) => '<div class="row" style="top:' + top + 'px;height:64px"><span class="k" style="font-size:26px">' + label + '</span><span style="flex:1"></span>' + pill + '</div>';
+  // The failing tests hang under "Lines deleted" and appear with it, when the narration says what failed; the banner follows.
+  box.innerHTML = '<div class="vstack"><div class="vrun v-run">' + esc(v.run || '') + '</div>' +
+    row(0, 'As committed', '<span class="pill ic p-ok">' + ok + esc(v.before || '') + '</span>').replace('class="row"', 'class="row vr v-b"') +
+    row(0, 'Lines deleted', '<span class="pill ic ' + (fails ? 'p-bad' : 'p-ok') + '">' + (fails ? no : ok) + esc(v.after || '') + '</span>').replace('class="row"', 'class="row vr v-a"') +
+    (failing.length ? '<div class="vnames v-n">' + failing.map(x => '<div>' + esc(x) + '</div>').join('') + '</div>' : '') +
+    '<div class="vbanner v-v' + (fails ? ' bad' : '') + '"><div class="big">' + esc(v.verdict || '') + '</div></div></div>';
+  const run = box.querySelector('.v-run'), b = box.querySelector('.v-b'), a = box.querySelector('.v-a'), vd = box.querySelector('.v-v'), nm = box.querySelector('.v-n');
+  const cb = cueAt(sc, v.beforeCue, spread(3, 0)), ca = cueAt(sc, v.afterCue, spread(3, 1)), cv = cueAt(sc, v.verdictCue, spread(3, 2));
+  return (lt, f) => { show(run, eo(seg(f, 0, 0.06)), 10); show(b, eo(seg(f, cb, cb + 0.08))); show(a, eo(seg(f, ca, ca + 0.08))); if (nm) show(nm, eo(seg(f, ca + 0.03, ca + 0.11)), 10); show(vd, eo(seg(f, cv, cv + 0.08)), 30); };
+};
 V.chapter = (box, v, sc) => {
   const items = v.items || [];
   box.innerHTML = '<div class="chno v-no">' + String(sc.chapterNo || 1).padStart(2, '0') + '</div>' +
@@ -400,8 +443,11 @@ window.renderAt = (t) => {
 window.check = () => {
   const out = [];
   scenes.forEach((sc, i) => {
-    window.renderAt(sc.start + sc.dur - 0.01);
     const id = sc.id, r = el => el.getBoundingClientRect();
+    // Everything is on screen by the time the voice stops; a reveal still sliding in then has its cue too late in the say.
+    window.renderAt(sc.start + sc.lead + sc.audio * 0.98);
+    sc.el.querySelectorAll('.box [style*="translateY"]').forEach(e => { const m = /translateY\(([\d.]+)px\)/.exec(e.style.transform); if (m && +m[1] > 0.5) out.push(id + ': "' + e.textContent.trim().slice(0, 40) + '" is still appearing when the voice stops; move its cue earlier in the say'); });
+    window.renderAt(sc.start + sc.dur - 0.01);
     const tEl = sc.el.querySelector('.title'), ti = r(tEl);
     if (titleLines(tEl) > 2 || ti.bottom > (i === 0 ? 552 : 492)) out.push(id + ': title wraps to more than two lines; shorten it');
     // Nothing may sit on top of the title, whatever its size.
@@ -417,7 +463,7 @@ window.check = () => {
     if (sc.card && right > 862) out.push(id + ': the ' + (sc.visual && sc.visual.kind) + ' visual is too wide and runs under the code; shorten its labels');
     sc.el.querySelectorAll('.chip,.pill,.sse').forEach(e => { if (e.scrollWidth > e.clientWidth + 1 || r(e).right > (sc.card ? 862 : 1800)) out.push(id + ': "' + e.textContent.slice(0, 40) + '" is too long for one line'); });
     // Text that spills out of its own box: a long word in a narrow flow node, a note too long for its row.
-    sc.el.querySelectorAll('.node,.row,.cl,.tbl .tr > span,.side').forEach(e => { if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(id + ': "' + e.textContent.trim().slice(0, 40) + '" does not fit its box; use shorter words or fewer of them'); });
+    sc.el.querySelectorAll('.node,.row,.cl,.tbl .tr > span,.side,.vcard,.vrow,.vbanner').forEach(e => { if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(id + ': "' + e.textContent.trim().slice(0, 40) + '" does not fit its box; use shorter words or fewer of them'); });
     // A card on the right shares its place with the code card; both must never be on screen together.
     if (sc.card) sc.el.querySelectorAll('.side').forEach(e => { const a = r(e), c = r(sc.card); if (a.width && a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top) out.push(id + ': the code card covers the ' + (sc.visual && sc.visual.kind) + ' card; this kind of scene shows no code'); });
     sc.cues.forEach(c => { if (c.text.length > 170) out.push(id + ': caption sentence is ' + c.text.length + ' characters (max 170); split it'); });

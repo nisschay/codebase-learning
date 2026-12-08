@@ -1,6 +1,8 @@
 // `learn-code trace "<command>" --probe ... --edit ... [--baseline]`: run the repo's own command in a scratch worktree
 // with lines the agent wrote added or replaced, and show what really happened. The agent knows the language and the
 // test runner; learn-code only applies the lines, runs, collects and cleans up (probe.mjs).
+import fs from 'node:fs';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { openRepo } from './repo.mjs';
 import { UsageError } from '../errors.mjs';
@@ -45,4 +47,24 @@ export async function traceCommand(argv) {
   const repo = openRepo(v.repo || '.', v.ref || 'HEAD');
   const r = await probeRun(repo, { cmd: o.positionals[0], cwd: (v.cwd || '').replace(/^\.\/?/, ''), probes: v.probe || [], edits: v.edit || [], baseline: !!v.baseline, timeoutSec });
   process.stdout.write(renderProbe(r, { showN: show }));
+  const id = logRun(r, process.env.LEARN_CODE_TRACE_LOG);
+  if (id) process.stdout.write(`\nThis run is logged as \`${id}\`: cite it as the \`run\` of a scene that shows what it printed or what failed.\n`);
+}
+
+// While a video is written, every run is kept (LEARN_CODE_TRACE_LOG names the folder), so the storyboard checks can
+// confirm that each value and test result on screen is one a real run produced. Returns the run's id (t1, t2, ...).
+export function logRun(r, dir) {
+  if (!dir) return null;
+  fs.mkdirSync(dir, { recursive: true });
+  const run = (x) => x && { code: x.code, timedOut: x.timedOut, failed: x.failed, ...(x.failLines ? { failLines: x.failLines } : {}), tail: x.output.trimEnd().split('\n').slice(-15).join('\n') };
+  const record = (id) => JSON.stringify({
+    id, cmd: r.cmd, cwd: r.cwd, commit: r.repo.commit,
+    ops: r.ops.map((o) => ({ kind: o.kind, file: o.file, start: o.start, end: o.end, code: o.code })),
+    hits: r.hits.map((h) => ({ probe: h.id + 1, value: h.value, test: h.test })),
+    before: run(r.before), result: run(r.result),
+  }, null, 2);
+  // 'wx' claims the id, so two runs at once never share one.
+  for (let n = 1; ; n++) {
+    try { fs.writeFileSync(path.join(dir, `t${n}.json`), record(`t${n}`), { flag: 'wx' }); return `t${n}`; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
 }

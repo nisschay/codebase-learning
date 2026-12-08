@@ -42,3 +42,45 @@ test('the layout check reports a code card covering a question card', async (t) 
   const problems = await layoutCheck(prepare(sb, r.dir));
   assert.ok(problems.some((p) => /code card covers/.test(p)), problems.join('\n'));
 });
+
+// Evidence visuals: what a real run printed, and what failed once lines were deleted.
+const withEvidence = (commit, values2) => {
+  const sb = storyboard(commit);
+  const scene = (id, title, say, visual) => ({ id, station: 'send', title, code: [{ file: 'app/service.py', start: 1, end: 6 }], visual, say });
+  const item = (label, value, cue) => ({ label, value, cue });
+  sb.scenes.splice(2, 0,
+    scene('v1', 'What it printed', 'First the run printed the asked list and the count, so we can see them.',
+      { kind: 'values', run: 'ThreadManagementService test, no-match', items: [item('asked', '["bdqirlcyw","already-finished"]', 'asked list'), item('count', '2', 'the count'), item('error', 'null', 'so we can')] }),
+    scene('v2', 'Same run, one change', 'Now the run printed a different asked list, while the count stays the same.',
+      { kind: 'values', run: 'ThreadManagementService test, match', items: [item('asked', values2, 'different asked list'), item('count', '2', 'count stays')] }),
+    scene('d1', 'Delete the lines', 'We deleted the lines and ran the tests. Two tests failed, so the lines are protected.',
+      { kind: 'verdict', run: 'lines 1855 to 1860 deleted, 3 test files', before: '5 passed', after: '2 failed', fails: true, failing: ['renders the thread list', 'keeps the thread open after a reply'], verdict: 'Two tests need these lines', beforeCue: 'deleted the lines', afterCue: 'Two tests failed', verdictCue: 'protected' }),
+    scene('d2', 'Delete other lines', 'We deleted the other lines and ran the tests. Everything still passed, so nothing protects them.',
+      { kind: 'verdict', run: 'lines 40 to 52 deleted, 3 test files', before: '5 passed', after: '5 passed', fails: false, failing: [], verdict: 'No test needs these lines', beforeCue: 'deleted the other', afterCue: 'still passed', verdictCue: 'nothing protects' }));
+  return sb;
+};
+
+test('values and verdict scenes pass the layout check, including a value that changed since an earlier scene', async (t) => {
+  const r = tempRepo({ 'app/service.py': SERVICE });
+  t.after(r.cleanup);
+  const sb = withEvidence(r.commits[0], '["bdqirlcyw"]');
+  assert.deepEqual(await layoutCheck(prepare(sb, r.dir)), []);
+});
+
+test('the layout check reports a printed value that is absurdly long', async (t) => {
+  const r = tempRepo({ 'app/service.py': SERVICE });
+  t.after(r.cleanup);
+  const sb = withEvidence(r.commits[0], 'x'.repeat(400));
+  const problems = await layoutCheck(prepare(sb, r.dir));
+  assert.ok(problems.some((p) => /values visual is too tall/.test(p)), problems.join('\n'));
+});
+
+test('an item cued on the last words of the say is fully on screen before the voice stops', async (t) => {
+  // Without the cap in cueAt, the check reports: "Hand off" is still appearing when the voice stops.
+  const r = tempRepo({ 'app/service.py': SERVICE });
+  t.after(r.cleanup);
+  const sb = storyboard(r.commits[0]);
+  sb.scenes[1].say = 'The service validates the message, stores it, and finally hands it to the very last step of all.';
+  sb.scenes[1].visual = { kind: 'checklist', items: [{ label: 'Validate', cue: 'validates' }, { label: 'Hand off', cue: 'all.' }] };
+  assert.deepEqual(await layoutCheck(prepare(sb, r.dir)), []);
+});

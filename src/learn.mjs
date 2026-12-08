@@ -6,8 +6,10 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { CACHE, RUNS, HOME, expandHome } from './paths.mjs';
-import { validate, prepare, balanceQuiz } from './storyboard.mjs';
+import { CACHE, RUNS, HOME, ROOT, expandHome } from './paths.mjs';
+import { validate, prepare, balanceQuiz, loadRuns } from './storyboard.mjs';
+import { withScratch } from './evidence/scratch.mjs';
+import { openRepo } from './evidence/repo.mjs';
 import { knownRespellings } from './text.mjs';
 import { unknownWords } from './voice.mjs';
 import { layoutCheck } from './render.mjs';
@@ -193,47 +195,64 @@ export async function learn(argv) {
     const saved = fs.existsSync(sbFile) && !o.fresh ? JSON.parse(fs.readFileSync(sbFile, 'utf8')) : null;
     const same = (a, b) => JSON.stringify({ ...a, pace: 0 }) === JSON.stringify({ ...b, pace: 0 });
     const stale = saved && (saved.repoPath !== repo ? 'another repository' : saved.commit !== meta.commit ? 'another commit' : saved.question !== question ? 'another question' : !same(saved.brief, brief) ? 'other choices' : null);
-    if (saved && !stale) {
-      sb = { ...saved, brief };
-      log('reusing ' + tilde(sbFile) + ' (--fresh to start over)');
-    } else {
-      if (stale) log(`the saved storyboard in ${tilde(run)} is for ${stale}; writing a new one`);
-      log(`claude (${model}) is reading the code...`);
-      const res = await claude(researchPrompt(brief, { question, repo: repoName, ref, commit, source }), { schema });
-      sb = { ...meta, session: res.session_id, ...res.structured_output };
-      save();
-    }
-    const ask = async (prompt) => {
-      const res = await claude(prompt, { schema, resume: sb.session });
-      sb = { ...meta, session: res.session_id, ...res.structured_output, pronounceChecked: sb.pronounceChecked };
-      save();
+    // The run styles show real runs: Claude writes in a scratch checkout with the dependencies linked, may run
+    // learn-code trace and why there, and every run is logged so the checks can hold each scene to it.
+    const traces = path.join(run, 'traces');
+    if (o.fresh) fs.rmSync(traces, { recursive: true, force: true });
+    const runs = STYLES[brief.style].runs && !source;
+    const write = async (work) => {
+      if (saved && !stale) {
+        sb = { ...saved, brief };
+        log('reusing ' + tilde(sbFile) + ' (--fresh to start over)');
+      } else {
+        if (stale) log(`the saved storyboard in ${tilde(run)} is for ${stale}; writing a new one`);
+        log(`claude (${model}) is reading the code...`);
+        const res = await claude(researchPrompt(brief, { question, repo: repoName, ref, commit, source }), { schema, ...work });
+        sb = { ...meta, session: res.session_id, ...res.structured_output };
+        save();
+      }
+      const ask = async (prompt) => {
+        const res = await claude(prompt, { schema, resume: sb.session, ...work });
+        sb = { ...meta, session: res.session_id, ...res.structured_output, pronounceChecked: sb.pronounceChecked };
+        save();
+      };
+      if (o.revise) {
+        log('sending the review note to claude...');
+        await ask('A reviewer watched the video and asks for this change. Make it, keep everything else, and answer with the whole storyboard.\n\n' + o.revise);
+      }
+      // Checks; whatever fails goes back to the same Claude session, up to three rounds.
+      for (let round = 0; ; round++) {
+        const problems = validate(sb, repo, limits, loadRuns(traces));
+        if (!problems.length) problems.push(...await layoutCheck(prepare(sb, repo)));
+        if (!problems.length) { log('storyboard passes all checks'); break; }
+        log(`${problems.length} problem(s):\n  - ` + problems.join('\n  - '));
+        if (round === 3) throw new Error('storyboard still fails its checks; see ' + sbFile);
+        log('asking claude to fix them...');
+        await ask('The storyboard fails these checks. Fix every one (re-read the code where a range is involved) and answer with the whole corrected storyboard. Change nothing else.\n\n- ' + problems.join('\n- '));
+      }
+      // Names the voice's dictionary doesn't know: one chance for Claude to say how they sound.
+      // Respellings Claude already gave are expected to be unknown to the dictionary; only new words count.
+      const said = knownRespellings(sb.pronounce);
+      const norm = (w) => w.toLowerCase().replace(/'s$/, '');
+      const unknown = unknownWords(sb).filter((w) => !said.has(norm(w)) && !w.split('-').every((p) => said.has(norm(p))));
+      if (unknown.length && !sb.pronounceChecked) {
+        log('words the voice will guess: ' + unknown.join(', ') + '; asking claude how they sound...');
+        const res = await claude('The voice has no dictionary entry for these words and will guess how to say them: ' + unknown.join(', ') + '. For each one a guess could get wrong (names, products, jargon, abbreviations), add a `pronounce` entry spelling how it sounds in plain English. Ordinary words need nothing. Change nothing else and answer with the whole storyboard.', { schema, resume: sb.session, ...work });
+        // Only the pronunciations are taken, so a slip elsewhere can't undo the checked storyboard.
+        sb = { ...sb, session: res.session_id, pronounce: res.structured_output.pronounce || sb.pronounce, pronounceChecked: true };
+        log('pronounce: ' + (sb.pronounce || []).map((p) => `${p.word} → ${p.say}`).join(', '));
+      }
     };
-    if (o.revise) {
-      log('sending the review note to claude...');
-      await ask('A reviewer watched the video and asks for this change. Make it, keep everything else, and answer with the whole storyboard.\n\n' + o.revise);
-    }
-    // Checks; whatever fails goes back to the same Claude session, up to three rounds.
-    for (let round = 0; ; round++) {
-      const problems = validate(sb, repo, limits);
-      if (!problems.length) problems.push(...await layoutCheck(prepare(sb, repo)));
-      if (!problems.length) { log('storyboard passes all checks'); break; }
-      log(`${problems.length} problem(s):\n  - ` + problems.join('\n  - '));
-      if (round === 3) throw new Error('storyboard still fails its checks; see ' + sbFile);
-      log('asking claude to fix them...');
-      await ask('The storyboard fails these checks. Fix every one (re-read the code where a range is involved) and answer with the whole corrected storyboard. Change nothing else.\n\n- ' + problems.join('\n- '));
-    }
-    // Names the voice's dictionary doesn't know: one chance for Claude to say how they sound.
-    // Respellings Claude already gave are expected to be unknown to the dictionary; only new words count.
-    const said = knownRespellings(sb.pronounce);
-    const norm = (w) => w.toLowerCase().replace(/'s$/, '');
-    const unknown = unknownWords(sb).filter((w) => !said.has(norm(w)) && !w.split('-').every((p) => said.has(norm(p))));
-    if (unknown.length && !sb.pronounceChecked) {
-      log('words the voice will guess: ' + unknown.join(', ') + '; asking claude how they sound...');
-      const res = await claude('The voice has no dictionary entry for these words and will guess how to say them: ' + unknown.join(', ') + '. For each one a guess could get wrong (names, products, jargon, abbreviations), add a `pronounce` entry spelling how it sounds in plain English. Ordinary words need nothing. Change nothing else and answer with the whole storyboard.', { schema, resume: sb.session });
-      // Only the pronunciations are taken, so a slip elsewhere can't undo the checked storyboard.
-      sb = { ...sb, session: res.session_id, pronounce: res.structured_output.pronounce || sb.pronounce, pronounceChecked: true };
-      log('pronounce: ' + (sb.pronounce || []).map((p) => `${p.word} → ${p.say}`).join(', '));
-    }
+    if (runs) {
+      // This copy of learn-code, as a command, whether or not it is installed.
+      const bin = path.join(run, 'bin');
+      fs.mkdirSync(bin, { recursive: true });
+      fs.writeFileSync(path.join(bin, 'learn-code'), `#!/bin/sh\nexec "${process.execPath}" "${path.join(ROOT, 'bin', 'learn-code.mjs')}" "$@"\n`, { mode: 0o755 });
+      await withScratch(openRepo(repo, commit), (wt) => write({
+        cwd: wt, run: ['learn-code trace:*', 'learn-code why:*'],
+        env: { LEARN_CODE_TRACE_LOG: traces, PATH: `${bin}${path.delimiter}${process.env.PATH}`, BASH_DEFAULT_TIMEOUT_MS: '600000', BASH_MAX_TIMEOUT_MS: '900000' },
+      }));
+    } else await write({});
     balanceQuiz(sb);
     save();
     await finish(run, sb, repo, { video: !o['no-video'], open: interactive, log });

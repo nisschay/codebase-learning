@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { RUNS, expandHome } from './paths.mjs';
-import { validate, prepare } from './storyboard.mjs';
+import { validate, prepare, loadRuns } from './storyboard.mjs';
 import { limitsFor, DEFAULT_BRIEF } from './learning.mjs';
 import { layoutCheck } from './render.mjs';
 import { finish } from './finish.mjs';
@@ -33,7 +33,7 @@ export async function rerender(argv) {
   if (!repo || !fs.existsSync(repo)) throw new UsageError('this run does not say where its repository is; pass --repo <path>');
 
   sb.brief = { ...DEFAULT_BRIEF, ...sb.brief };
-  const problems = validate(sb, repo, limitsFor(sb.brief));
+  const problems = validate(sb, repo, limitsFor(sb.brief), loadRuns(path.join(run, 'traces')));
   if (!problems.length) problems.push(...await layoutCheck(prepare(sb, repo)));
   if (problems.length) {
     log(`${problems.length} problem(s):\n  - ` + problems.join('\n  - '));

@@ -75,7 +75,48 @@ export function balanceQuiz(sb) {
 // ---------- checks that need no browser ----------
 // `limits` comes from the viewer's chosen depth and audience (learning.mjs).
 export const DEFAULT_LIMITS = { words: [12, 52], codeLines: 16, codeOptional: false };
-export function validate(sb, repo, limits = DEFAULT_LIMITS) {
+
+// Runs logged by `learn-code trace` while the storyboard was written (LEARN_CODE_TRACE_LOG), by id.
+export function loadRuns(dir) {
+  const runs = {};
+  try { for (const f of fs.readdirSync(dir)) if (/^t\d+\.json$/.test(f)) { const r = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); runs[r.id] = r; } } catch { /* no runs */ }
+  return runs;
+}
+const squash = (t) => String(t).replace(/\s+/g, ' ').trim();
+
+// A scene that shows evidence must show what its run really did: every value printed, every test result as it was.
+function checkEvidence(sc, at, runs, err) {
+  const v = sc.visual, r = v.trace && runs[v.trace];
+  const cuts = sc.code.filter((c) => c.cut);
+  if (!['values', 'verdict'].includes(v.kind)) { if (cuts.length) err.push(`${at}: only a verdict scene can show lines as cut`); return; }
+  if (!v.trace) { err.push(`${at}: a ${v.kind} scene needs \`trace\`, the id of the learn-code trace run it shows`); return; }
+  if (!r) { err.push(`${at}: no run "${v.trace}" was logged; run learn-code trace and cite the id it prints (${Object.keys(runs).join(', ') || 'none so far'})`); return; }
+  if (v.kind === 'values') {
+    const printed = r.hits.map((h) => squash(h.value));
+    if ((v.items || []).length < 2) err.push(`${at}: values visual needs 2 to 4 items`);
+    for (const it of v.items || []) {
+      if (!it.value) err.push(`${at}: values item "${it.label}" has no value`);
+      else if (!printed.some((p) => p.includes(squash(it.value)))) err.push(`${at}: "${it.value}" is not something run ${r.id} printed (it printed: ${printed.slice(0, 4).map((p) => JSON.stringify(p.slice(0, 80))).join(', ') || 'nothing'})`);
+    }
+    if (cuts.length) err.push(`${at}: only a verdict scene can show lines as cut`);
+    return;
+  }
+  if (!r.before) { err.push(`${at}: run ${r.id} has no baseline; a verdict needs learn-code trace ... --baseline`); return; }
+  const deleted = r.ops.filter((o) => o.kind === 'edit' && o.code === '');
+  if (!deleted.length) err.push(`${at}: run ${r.id} deleted no lines (--edit '<file>:<start>-<end>=')`);
+  const newly = r.result.failed.filter((t) => !r.before.failed.includes(t));
+  const ok = (x) => x.code === 0 && !x.timedOut;
+  if (!ok(r.before)) err.push(`${at}: run ${r.id} already fails as committed, so it shows nothing about the deleted lines; pick a command that passes`);
+  const fails = !ok(r.result) || newly.length > 0;
+  if (!!v.fails !== fails) err.push(`${at}: run ${r.id} ${fails ? 'fails' : 'passes'} with the lines deleted, so fails must be ${fails}`);
+  for (const t of v.failing || []) if (!newly.some((n) => n.includes(t) || t.includes(n)) && !r.result.tail.includes(t) && !(r.result.failLines || []).some((l) => l.includes(t))) err.push(`${at}: "${t}" is not a test that failed in run ${r.id} (${newly.slice(0, 3).join(', ') || 'none failed only with the change'})`);
+  // A count is held to the output with its word ("2 failed"), so a number that appears elsewhere does not pass.
+  for (const [k, x] of [['before', r.before], ['after', r.result]]) for (const c of String(v[k] || '').match(/\d+\s+\w+/g) || []) if (!squash(x.tail).toLowerCase().includes(squash(c).toLowerCase())) err.push(`${at}: ${k} says "${c}", which is not in run ${r.id}'s output`);
+  for (const c of cuts) if (!deleted.some((o) => (o.file === c.file || o.file.endsWith('/' + c.file) || c.file.endsWith('/' + o.file)) && o.start === c.start && o.end === c.end)) err.push(`${at}: ${c.file}:${c.start}-${c.end} is shown as cut but run ${r.id} did not delete exactly those lines`);
+  if (!cuts.length) err.push(`${at}: show the deleted lines as a code range with cut true`);
+}
+
+export function validate(sb, repo, limits = DEFAULT_LIMITS, runs = {}) {
   const err = [];
   const ids = sb.stations.map((s) => s.id);
   if (new Set(ids).size !== ids.length) err.push('station ids must be unique');
@@ -127,7 +168,7 @@ export function validate(sb, repo, limits = DEFAULT_LIMITS) {
     const cue = (c, what) => { if (c && !say.includes(c.toLowerCase())) err.push(`${at}: ${what} "${c}" is not an exact phrase from its say`); };
     (v.items || []).forEach((it, k) => cue(it.cue, `items[${k}].cue`));
     (v.rowCues || []).forEach((c, k) => cue(c, `rowCues[${k}]`));
-    ['chipCue', 'changeCue', 'dropCue', 'linesCue'].forEach((k) => cue(v[k], k));
+    ['chipCue', 'changeCue', 'dropCue', 'linesCue', 'beforeCue', 'afterCue', 'verdictCue'].forEach((k) => cue(v[k], k));
     const need = (ok, msg) => { if (!ok) err.push(`${at}: ${kind} visual ${msg}`); };
     if (['checklist', 'steps', 'summary', 'flow'].includes(kind)) need((v.items || []).length >= 2, 'needs 2 to 4 items');
     if (kind === 'flow' && v.drop) need(v.drop <= (v.items || []).length, 'drop must point at one of its items');
@@ -135,21 +176,37 @@ export function validate(sb, repo, limits = DEFAULT_LIMITS) {
     if (kind === 'status') need(v.subject && v.from && v.to, 'needs subject, from and to');
     if (kind === 'stream') need((v.lines || []).length >= 2, 'needs 2 to 6 lines');
     if (kind === 'compare') need((v.columns || []).length === 2 && (v.rows || []).length >= 2 && v.rows.every((r) => r.length === 2), 'needs 2 columns and 2 to 4 rows of pairs');
+    checkEvidence(sc, at, runs, err);
     if (kind === 'question') need(v.prompt && (!v.items || !v.items.length || (v.correct >= 1 && v.correct <= v.items.length)), 'needs a prompt, and a correct index when it has choices');
   });
+  for (const [kind, n] of Object.entries(limits.needs || {})) {
+    const have = sb.scenes.filter((sc) => sc.visual.kind === kind).length;
+    if (have < n) err.push(`this style needs at least ${n} ${kind} scene${n > 1 ? 's' : ''} showing a real run; there ${have === 1 ? 'is' : 'are'} ${have}`);
+  }
   return err;
 }
 
 // ---------- what the player needs: excerpts, display text and timing ----------
 const WORDS_PER_SECOND = 2.6; // only used before the voice exists, to estimate timing for layout checks
+// A values scene marks what changed since the latest earlier scene showing the same run and label: that item gets
+// `was`, the old value. The same value printed by a second probe under another name (matched=[a], then
+// returned=[a]) is not a change, and neither is a value from another run.
+const bare = (s) => s.replace(/^[\w.$-]+\s*[=:]\s*/, '');
+function withWas(scenes, i) {
+  const v = scenes[i].visual;
+  if (!v || v.kind !== 'values') return v;
+  const earlier = (label) => { for (let j = i - 1; j >= 0; j--) { const pv = scenes[j].visual; const m = pv && pv.kind === 'values' && pv.trace === v.trace && (pv.items || []).find((x) => x.label === label); if (m) return m.value; } return null; };
+  return { ...v, items: (v.items || []).map((it) => { const was = earlier(it.label); return was !== null && bare(was) !== bare(it.value) ? { ...it, was } : it; }) };
+}
+
 export function prepare(sb, repo, durations = {}) {
   const n = sb.scenes.length;
   return {
     ...sb,
     scenes: sb.scenes.map((sc, i) => {
-      const ex = sc.code.map(({ file, start, end }) => {
-        const l = locate(sb, file), m = marked(repo, sb, file), set = new Set(m.lines);
-        const tag = !l.tree ? null : (sb.tags && sb.tags[l.tree]) || (l.tree === 'base' ? 'before' : l.tree === 'repo' ? 'unchanged' : '#' + l.tree.replace(/^pr-/, ''));
+      const ex = sc.code.map(({ file, start, end, cut }) => {
+        const l = locate(sb, file), m = cut ? { kind: 'del', lines: Array.from({ length: end - start + 1 }, (_, j) => start + j), created: false } : marked(repo, sb, file), set = new Set(m.lines);
+        const tag = cut ? 'deleted in the run' : !l.tree ? null : (sb.tags && sb.tags[l.tree]) || (l.tree === 'base' ? 'before' : l.tree === 'repo' ? 'unchanged' : '#' + l.tree.replace(/^pr-/, ''));
         const lines = (readRef(repo, sb, file) || []).slice(start - 1, end);
         return { file: l.file, start, tag, kind: m.kind, created: m.created, marks: lines.map((_, j) => set.has(start + j)), lines };
       });
@@ -164,7 +221,7 @@ export function prepare(sb, repo, durations = {}) {
       const lead = i === 0 ? 2.4 : 0.7;
       return {
         ...sc,
-        title: fixIds(sc.title), say: fixIds(sc.say), reveal: sc.reveal && fixIds(sc.reveal), aside: sc.aside && fixIds(sc.aside), visual: displayVisual(sc.visual),
+        title: fixIds(sc.title), say: fixIds(sc.say), reveal: sc.reveal && fixIds(sc.reveal), aside: sc.aside && fixIds(sc.aside), visual: displayVisual(withWas(sb.scenes, i)),
         excerpt: ex.map((e) => ({ ...e, lines: e.lines.map((l) => l.replace(/\t/g, '    ').slice(cut)) })),
         audio, sayEnd, revealAt, lead, dur: lead + audio + (i === n - 1 ? 2.5 : 0.9),
       };

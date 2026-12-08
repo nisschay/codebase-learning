@@ -165,7 +165,17 @@ export async function probeRun(repo, { cmd, cwd = '', probes = [], edits = [], b
     const result = await runOnce(cmd, wt, cwd, timeoutSec, repo.root);
     return { before, result };
   });
+  if (before) result.failLines = failLines(before, result);
   return { repo, cmd, cwd, ops, before, result, hits: probeHits(result.output, result.reports), dirty };
+}
+
+// Without a test report, the names of failing tests are somewhere in the output, often far above its end. Every runner
+// prints a failing test on a line saying so, and a run with the changes differs from the one without only there, so:
+// the lines only the changed run printed that mention a failure.
+const FAILS = /\b(fail(s|ed|ure|ing)?|errors?)\b|[✗✖×]/i;
+export function failLines(before, result, max = 15) {
+  const seen = new Set(before.output.split('\n').map((l) => l.trim()));
+  return [...new Set(result.output.split('\n').map((l) => l.trim()).filter((l) => l && FAILS.test(l) && !seen.has(l)))].slice(0, max).map((l) => short(l, 200));
 }
 
 const exitOf = (r) => (r.timedOut ? `stopped after the time limit (${r.seconds}s)` : `exit code ${r.code} in ${r.seconds}s`);
@@ -190,6 +200,7 @@ export function renderProbe({ repo, cmd, cwd, ops, before, result, hits, dirty }
       const at = `${p.file}:${p.start}`;
       if (!mine.length) {
         const why = 'nothing the command ran reached that line, or the runner hid the output of passing tests (most have a flag that shows it, or can write a JUnit XML report, which is read too). Check which before concluding the line is not reached';
+        if (result.code === 127) { out.push(`**Probe ${p.id + 1} (${at}) never printed**: the command did not run (below).`, ''); continue; }
         out.push(`**Probe ${p.id + 1} (${at}) never printed.** ${result.code !== 0 && !result.timedOut ? `The command failed: if the end of its output (below) is a build or syntax error, fix the probe and run again; otherwise either ${why}.` : `Either ${why}: the end of the output (below) says how many tests ran.`}`, '');
         continue;
       }
@@ -200,6 +211,8 @@ export function renderProbe({ repo, cmd, cwd, ops, before, result, hits, dirty }
   }
 
   out.push('## The run', '');
+  // 127 is the shell's own code for a command it could not find, in every language and on every runner.
+  if ([before, result].some((r) => r && r.code === 127)) out.push('**The shell could not find the command (exit code 127).** Nothing ran. Use the command the repository runs its tests with: read its build files, package scripts or CI. The checkout\'s installed tools (`node_modules/.bin`, a virtualenv) are on PATH here even when your own shell cannot see them.', '');
   if (before) {
     const newly = result.failed.filter((t) => !before.failed.includes(t));
     const fixed = before.failed.filter((t) => !result.failed.includes(t));
@@ -213,6 +226,7 @@ export function renderProbe({ repo, cmd, cwd, ops, before, result, hits, dirty }
     } else {
       out.push(`**The changes make the command fail.**${beforeBad ? ' (It already failed as committed; the tests below fail only with the changes.)' : ''}${newly.length ? ' Tests that fail only with the changes:' : ' Read the end of the output to see what failed and why (a build error means the code needs these lines to compile at all):'}`, '');
       if (newly.length) out.push(...newly.slice(0, 15).map((t) => `- ${t}`), newly.length > 15 ? `- and ${newly.length - 15} more` : '', '');
+      else if (result.failLines.length) out.push('', 'Lines only the run with the changes printed that mention a failure (the failing tests are usually named here):', '', code(result.failLines.join('\n'), ''), '', 'End of the output:');
       out.push(tail(result), '');
     }
     if (fixed.length) out.push(`Tests that failed as committed and pass with the changes: ${fixed.slice(0, 8).join(', ')}.`, '');
@@ -223,7 +237,7 @@ export function renderProbe({ repo, cmd, cwd, ops, before, result, hits, dirty }
     if (result.code === 0 && !result.timedOut && silent) out.push('End of the output:', '', tail(result, 15), '');
     if (result.code !== 0 || result.timedOut) {
       out.push('End of the output:', '', tail(result), '');
-      if (!ops.some((o) => o.kind === 'edit')) out.push('The probes only print, so unless the output above is an error in a probe, the command fails the same way without them: run it with `--baseline` before teaching from the failure.', '');
+      if (result.code !== 127 && !ops.some((o) => o.kind === 'edit')) out.push('The probes only print, so unless the output above is an error in a probe, the command fails the same way without them: run it with `--baseline` before teaching from the failure.', '');
     }
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';

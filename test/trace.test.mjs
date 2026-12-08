@@ -153,3 +153,12 @@ test('retryOnLock retries a git lock failure and nothing else', async () => {
   assert.throws(() => retryOnLock(() => { n++; throw new Error('fatal: bad revision'); }, { waitMs: 1 }), /bad revision/);
   assert.equal(n, 1);
 });
+
+test('a command the shell cannot find is reported as such, not as a probe that was not reached', (t) => {
+  const r = fixtureRepo([{ files: { 'lib/a.sh': 'echo a\n' } }]);
+  t.after(r.cleanup);
+  const { out } = cli(['trace', 'no-such-runner test', '--probe', `lib/a.sh:1=echo "${MARK} x" >&2`], { cwd: r.dir });
+  assert.match(out, /The shell could not find the command \(exit code 127\)\.\*\* Nothing ran/);
+  assert.match(out, /never printed\*\*: the command did not run/);
+  assert.doesNotMatch(out, /--baseline/);
+});

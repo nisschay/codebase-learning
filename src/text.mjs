@@ -9,6 +9,7 @@ const looksLikeCode = (t) => /[_(){}=/`]|\w\.\w/.test(t);
 const unwrapBackticks = (t) => t.replace(/^`([^`]+)`$/, '$1');
 
 // On-screen words in a visual: "ID" in prose, code left alone, and no literal Markdown backticks.
+// `value` (what a run printed) and `failing` (test names) are output, never prose, so they are not touched.
 export function displayVisual(v) {
   const fix = (t) => {
     if (typeof t !== 'string') return t;
@@ -16,7 +17,7 @@ export function displayVisual(v) {
     return looksLikeCode(s) ? s : fixIds(s);
   };
   const out = { ...v };
-  for (const k of ['prompt', 'answer', 'subject', 'from', 'to', 'chip']) out[k] = fix(v[k]);
+  for (const k of ['prompt', 'answer', 'subject', 'from', 'to', 'chip', 'run', 'before', 'after', 'verdict']) out[k] = fix(v[k]);
   if (v.lines) out.lines = v.lines.map(unwrapBackticks);
   if (v.items) out.items = v.items.map((it) => ({ ...it, label: fix(it.label), note: fix(it.note) }));
   if (v.rows) out.rows = v.rows.map((r) => r.map(fix));

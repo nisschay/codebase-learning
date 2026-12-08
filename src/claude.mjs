@@ -2,14 +2,15 @@
 // It runs on whatever `claude` is logged in as (a subscription or an API key); the cost it reports is an estimate.
 import { spawn } from 'node:child_process';
 
-export function runClaude(prompt, { schema, resume, model, budget = '10', cwd, log = () => {} }) {
+// `run` lets it also run commands matching those Bash patterns (the run styles: learn-code trace and why), with `env`.
+export function runClaude(prompt, { schema, resume, model, budget = '10', cwd, run = [], env = {}, log = () => {} }) {
   const args = ['-p', prompt, '--output-format', 'json', '--json-schema', schema, '--model', model,
-    '--tools', 'Read,Grep,Glob', '--allowed-tools', 'Read,Grep,Glob', '--max-budget-usd', String(budget),
+    '--tools', run.length ? 'Read,Grep,Glob,Bash' : 'Read,Grep,Glob', '--allowed-tools', ['Read', 'Grep', 'Glob', ...run.map((r) => `Bash(${r})`)].join(','), '--max-budget-usd', String(budget),
     // No MCP servers, settings, hooks or slash commands from the machine: only the code in `cwd`.
     '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands'];
   if (resume) args.push('--resume', resume);
   return new Promise((resolve, reject) => {
-    const p = spawn('claude', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn('claude', args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     p.stdout.on('data', (d) => (out += d));
     p.stderr.on('data', (d) => (err += d));
