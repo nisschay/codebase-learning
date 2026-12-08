@@ -34,10 +34,15 @@ function parseTarget(repo, spec) {
 }
 
 // Commits behind a target, newest first: [{ sha, author, date, subject, exact }]. `exact`: they touched those lines.
+// A file or folder counts its newest MAX_COMMITS commits; with a one-year half-life, older ones add little. A target
+// that hit the limit gets `capped`, and the report says so.
+const MAX_COMMITS = 3000;
 function commitsFor(repo, t) {
   if (t.file) return lineHistory(repo, t.file, t.start, t.end).map((c) => ({ sha: c.sha, author: c.author, date: c.date, subject: c.subject, exact: true }));
-  const out = repo.gitOk('log', '--no-merges', '-n', '400', '--format=%H%x1f%aN%x1f%as%x1f%s', repo.commit, '--', t.path) || '';
-  return out.split('\n').filter(Boolean).map((l) => { const [sha, author, date, subject] = l.split('\x1f'); return { sha, author, date, subject, exact: false }; });
+  const out = repo.gitOk('log', '--no-merges', '-n', String(MAX_COMMITS), '--format=%H%x1f%aN%x1f%as%x1f%s', repo.commit, '--', t.path) || '';
+  const commits = out.split('\n').filter(Boolean).map((l) => { const [sha, author, date, subject] = l.split('\x1f'); return { sha, author: repo.person(author), date, subject, exact: false }; });
+  if (commits.length === MAX_COMMITS) t.capped = true;
+  return commits;
 }
 
 // The date of each person's latest commit anywhere in the repository, by git's mailmapped name.
@@ -45,7 +50,8 @@ function lastActive(repo) {
   return repo.memo('lastActive', () => {
     const last = new Map();
     for (const l of (repo.gitOk('log', '--no-merges', '-n', '30000', '--format=%aN%x1f%as', repo.commit) || '').split('\n')) {
-      const [name, date] = l.split('\x1f');
+      const [raw, date] = l.split('\x1f');
+      const name = raw && repo.person(raw);
       if (name && !last.has(name)) last.set(name, date);
     }
     return last;
@@ -101,7 +107,7 @@ function knowers(repo, targets, { useGh = true, maxPrs = 12 } = {}) {
   return [...people.values()].map((p) => {
     const lastAny = active.get(p.name) || p.last;
     const idle = lastAny ? daysBetween(lastAny, head) : Infinity;
-    const isActive = p.name.startsWith('@') || idle <= INACTIVE;
+    const isActive = idle <= INACTIVE;
     return { ...p, reviews: [...p.reviews], lastActive: lastAny, active: isActive, score: p.score * (isActive ? 1 : 0.3) };
   }).filter((p) => p.commits || p.reviews.length).sort((a, b) => b.active - a.active || b.score - a.score || a.name.localeCompare(b.name));
 }
@@ -142,9 +148,10 @@ function whoReport(repo, targets, { useGh = true, top = 5 } = {}) {
   const shown = people.slice(0, top);
   out.push(table(['person', 'why they know it', 'last commit anywhere'], shown.map((p) => [display(p), because(p), p.lastActive ? `${p.lastActive}${p.active ? '' : ' (over a year ago: may have moved on)'}` : '?'])), '');
   if (people.length > top) out.push(`(${people.length - top} more people with less here; --top ${people.length} lists them)`, '');
+  for (const t of targets.filter((x) => x.capped)) out.push(`(${t.label}: counted its newest ${MAX_COMMITS} commits.)`, '');
   const first = shown.find((p) => p.active) || shown[0];
   out.push(`Ask first: **${display(first)}**: ${because(first)}.`);
-  if (!repo.gh()) out.push('', `GitHub was not checked (${repo.ghWhy}), so reviewers are missing.`);
+  if (!repo.gh()) out.push('', `GitHub was not checked: ${repo.ghWhy}. Reviewers are missing.`);
   return out.join('\n') + '\n';
 }
 

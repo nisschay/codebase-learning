@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { openRepo, repoPath, parseLocation, linesOf, sha256, locate } from './repo.mjs';
+import { openRepo, repoPath, parseLocation, linesOf, lineCount, sha256, locate } from './repo.mjs';
 import { UsageError } from '../errors.mjs';
 import { isBot } from './history.mjs';
 import { code, clip, short, clipLines, numbered, fenceFor, table, plural, more } from './md.mjs';
@@ -30,11 +30,12 @@ export function lineHistory(repo, file, start, end) {
     const [head, diff] = rec.split('\x1d');
     const [sha, author, date, subject, body] = head.split('\x1f');
     const paths = new Set([...diff.matchAll(/^(?:---|\+\+\+) [ab]\/(.+)$/gm)].map((m) => m[1]));
-    return { sha, author, date, subject, body: body.trim(), diff: diff.trim(), paths: [...paths], created: /^--- \/dev\/null$/m.test(diff) };
+    return { sha, author: repo.person(author), date, subject, body: body.trim(), diff: diff.trim(), paths: [...paths], created: /^--- \/dev\/null$/m.test(diff) };
   });
 }
 
-const prFromSubject = (s) => +((/\(#(\d+)\)\s*$/.exec(s) || /^Merge pull request #(\d+)/.exec(s) || [])[1] || 0) || null;
+// "Title (#123)" (a squash merge), "Merge pull request #123 from ...", or "... (pull request #123)" (some forges' merges).
+const prFromSubject = (s) => +((/\((?:#|pull request #)(\d+)\)\s*$/.exec(s) || /^Merge pull request #(\d+)/.exec(s) || [])[1] || 0) || null;
 const TRAILER = /^(Co-authored-by|Signed-off-by|Reviewed-by|Change-Id|Cherry-picked from):.*$/gim;
 const cleanBody = (b) => b.replace(TRAILER, '').trim();
 // PR templates: HTML comments, unticked boxes and headings with nothing under them say nothing.
@@ -49,14 +50,19 @@ function cleanPrBody(b) {
   return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-export function prsFor(repo, commits) {
+// The pull requests behind some commits. A subject naming the PR is enough; otherwise GitHub is searched for the
+// commit, one call each, so only the commits in `search` (default: all of them) are looked up. Each commit gets
+// `prs`, and `unsearched` when it was not looked up.
+export function prsFor(repo, commits, search = commits) {
   const gh = repo.gh();
+  const lookup = new Set(search.map((c) => c.sha));
   const found = new Map(); // number -> { number, commits: [] }
   for (const c of commits) {
     const nums = new Set();
     const n = prFromSubject(c.subject);
     if (n) nums.add(n);
-    if (gh && !n) for (const p of gh.json(['pr', 'list', '--search', c.sha, '--state', 'merged', '--json', 'number', '--limit', '3']) || []) nums.add(p.number);
+    c.unsearched = Boolean(gh && !n && !lookup.has(c.sha));
+    if (gh && !n && !c.unsearched) for (const p of gh.json(['pr', 'list', '--search', c.sha, '--state', 'merged', '--json', 'number', '--limit', '3']) || []) nums.add(p.number);
     for (const x of nums) (found.get(x) || found.set(x, { number: x, commits: [] }).get(x)).commits.push(c.sha.slice(0, 10));
     c.prs = [...nums];
   }
@@ -132,7 +138,7 @@ function saveCard(repo, file, start, end, text, body) {
 
 function whyReport(repo, file, start, end, { useGh = true, names = [] } = {}) {
   const text = repo.read(file);
-  const total = text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+  const total = lineCount(text);
   if (end > total) throw new UsageError(`${file} has ${total} lines at ${repo.short}; asked for ${start}-${end}`);
   if (!useGh) repo.disableGh();
   const out = [];
@@ -153,9 +159,13 @@ function whyReport(repo, file, start, end, { useGh = true, names = [] } = {}) {
   const commits = lineHistory(repo, file, start, end);
   out.push(`## Commits that touched these lines (${commits.length}, newest first)`, '');
   if (!commits.length) out.push('git log -L found no commit (the file may be untracked at this ref).', '');
-  const prs = prsFor(repo, commits);
-  out.push(table(['commit', 'date', 'author', 'subject', 'PR'], commits.slice(0, 30).map((c) => [c.sha.slice(0, 10), c.date, c.author, short(c.subject, 90), c.prs.map((n) => '#' + n).join(' ')])), more(30, commits.length, 'older commits'), '');
+  // The newest commits and the one that wrote the lines first are shown in full, and only their PRs are searched
+  // for on GitHub (one call each), so a line with a long history does not take a minute.
   const detail = commits.length > MAX_DETAIL ? [...commits.slice(0, MAX_DETAIL - 1), commits.at(-1)] : commits;
+  const prs = prsFor(repo, commits, detail);
+  const unsearched = commits.filter((c) => c.unsearched).length;
+  out.push(table(['commit', 'date', 'author', 'subject', 'PR'], commits.slice(0, 30).map((c) => [c.sha.slice(0, 10), c.date, c.author, short(c.subject, 90), c.unsearched ? 'not looked up' : c.prs.map((n) => '#' + n).join(' ')])), more(30, commits.length, 'older commits'), '');
+  if (unsearched) out.push(`The PRs of ${plural(unsearched, 'commit')} between were not looked up on GitHub; for one of them: \`gh pr list --search <commit> --state merged\`.`, '');
   for (const c of detail) {
     out.push(`### ${c.sha.slice(0, 10)} ${c.date} ${c.author}: ${short(c.subject, 120)}${c.created ? ' (created the file)' : ''}`);
     const body = cleanBody(c.body);
@@ -230,7 +240,7 @@ function whyReport(repo, file, start, end, { useGh = true, names = [] } = {}) {
   for (const c of commits) wrote.set(c.author, (wrote.get(c.author) || 0) + 1);
   const since = new Date(new Date(repo.date() + 'T00:00:00Z').getTime() - 730 * 864e5).toISOString().slice(0, 10);
   const recent = new Map();
-  for (const a of (repo.gitOk('log', '--follow', `--since=${since}`, '--format=%aN', repo.commit, '--', file) || '').split('\n').filter(Boolean)) recent.set(a, (recent.get(a) || 0) + 1);
+  for (const a of (repo.gitOk('log', '--follow', `--since=${since}`, '--format=%aN', repo.commit, '--', file) || '').split('\n').filter(Boolean).map((a) => repo.person(a))) recent.set(a, (recent.get(a) || 0) + 1);
   const reviewed = new Map();
   for (const d of prDetails) for (const r of d.reviews || []) if (!isBot(r.author?.login) && r.author?.login !== d.author?.login) reviewed.set(r.author.login, [...new Set([...(reviewed.get(r.author.login) || []), '#' + d.number])]);
   const fmt = (m) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, c]) => `${n} (${c})`).join(', ');

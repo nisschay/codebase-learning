@@ -119,6 +119,31 @@ export class Repo {
     });
   }
 
+  // One name per person. Git keeps whatever name each machine was set up with, so one person can appear as
+  // "khuseel agarwal" and "KhuseelAgarwal", or under two names with one email. Names are joined when they share an
+  // email (one used by at most a few names, so a shared bot or team address joins nobody) or are the same
+  // ignoring case, spaces and punctuation; each person is shown by the spelling on most of their commits.
+  person(name) {
+    const canon = this.memo('people', () => {
+      const parent = new Map(), count = new Map(), byEmail = new Map();
+      const find = (x) => { while (parent.get(x) !== x) x = parent.get(x); return x; };
+      const add = (x) => { if (!parent.has(x)) parent.set(x, x); };
+      const join = (a, b) => { add(a); add(b); const ra = find(a), rb = find(b); if (ra !== rb) parent.set(rb, ra); };
+      for (const l of (this.gitOk('log', '-n', '30000', '--format=%aN%x1f%aE', this.commit) || '').split('\n')) {
+        const [n, e] = l.split('\x1f');
+        if (!n) continue;
+        count.set(n, (count.get(n) || 0) + 1);
+        join(n, 'key:' + (n.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') || n));
+        if (e) (byEmail.get(e.toLowerCase()) || byEmail.set(e.toLowerCase(), new Set()).get(e.toLowerCase())).add(n);
+      }
+      for (const names of byEmail.values()) if (names.size <= 3) { const [first, ...rest] = names; for (const n of rest) join(first, n); }
+      const best = new Map();
+      for (const [n, c] of count) { const r = find(n); if (!best.has(r) || c > count.get(best.get(r))) best.set(r, n); }
+      return new Map([...count.keys()].map((n) => [n, best.get(find(n))]));
+    });
+    return canon.get(name) || name;
+  }
+
   learner() {
     return this.memo('learner', () => this.gitOk('config', 'user.name') || process.env.USER || 'unknown');
   }
@@ -174,6 +199,15 @@ export function openRepo(dir = '.', ref = 'HEAD') {
 }
 
 // A path the user typed, as a path inside the repo: repo-relative if it exists like that, else relative to the cwd.
+// `--cwd`: a folder in the repository at its commit, relative to the root ('' for the root itself).
+export function repoFolder(repo, typed = '') {
+  let f = path.posix.normalize(typed.replace(/\\/g, '/') || '.').replace(/\/+$/, '');
+  if (f === '.') f = '';
+  if (f === '..' || f.startsWith('../') || f.startsWith('/')) throw new UsageError(`--cwd ${typed} is outside the repository; give a folder relative to its root`);
+  if (f && !repo.files().some((x) => x.startsWith(f + '/'))) throw new UsageError(`--cwd ${typed} is not a folder in the repository at ${repo.short}`);
+  return f;
+}
+
 export function repoPath(repo, typed) {
   const clean = typed.replace(/^\.\//, '');
   if (repo.has(clean)) return clean;
@@ -196,6 +230,9 @@ export function parseLocation(spec) {
 export const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
 
 // The text of lines start..end, trailing spaces dropped, so a reformat of whitespace alone is not a change.
+// How many lines a file has: a final newline ends the last line, it does not start another.
+export const lineCount = (text) => text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+
 export function linesOf(text, start, end) {
   return text.split('\n').slice(start - 1, end).map((l) => l.replace(/\s+$/, '')).join('\n');
 }

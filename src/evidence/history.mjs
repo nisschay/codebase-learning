@@ -1,4 +1,5 @@
-// Who changed what and how often, from git log at the commit. Authors are git's mailmapped names (%aN).
+// Who changed what and how often, from git log at the commit. Authors are git's mailmapped names (%aN), with one
+// name per person (repo.person).
 import { NOISE, NOISE_PATHSPECS } from './repo.mjs';
 
 // [{ sha, author, date, files }] newest first. `since` is a date (YYYY-MM-DD) or null for all history.
@@ -9,7 +10,7 @@ export function commitsWithFiles(repo, { since = null, max = 5000, paths = ['.']
   return out.split('\x1e').filter((r) => r.trim()).map((rec) => {
     const [head, ...rest] = rec.split('\n');
     const [sha, author, date] = head.split('\x1f');
-    return { sha, author, date, files: rest.filter(Boolean) };
+    return { sha, author: repo.person(author), date, files: rest.filter(Boolean) };
   });
 }
 

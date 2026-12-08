@@ -9,7 +9,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { HOME } from '../paths.mjs';
-import { openRepo, parseLocation, run } from './repo.mjs';
+import { openRepo, parseLocation, run, repoFolder } from './repo.mjs';
 import { UsageError } from '../errors.mjs';
 import { parseOps, applyOps, runOnce, failLines } from './probe.mjs';
 import { withScratch, linkLocal, runBounded } from './scratch.mjs';
@@ -97,7 +97,7 @@ async function plant(repo, cmd, { bugs, cwd, level, timeoutSec }) {
   const { c, before, result } = found;
   const id = 'd' + (listDrills(repo).reduce((n, x) => Math.max(n, +x.id.slice(1)), 0) + 1);
   const newly = result.failed.filter((t) => !before.failed.includes(t));
-  const d = { id, created: today(), root: repo.root, commit: repo.commit, cmd, cwd, level, status: 'open', candidates: cands.length,
+  const d = { id, created: today(), root: repo.root, commit: repo.commit, cmd, cwd, timeoutSec, level, status: 'open', candidates: cands.length,
     bug: { file: c.op.file, start: c.op.start, end: c.op.end, code: c.op.code, was: c.op.lines.slice(c.op.start - 1, c.op.end), now: c.op.applied },
     symptom: { failed: newly, failLines: result.failLines, tail: result.output.trimEnd().split('\n').slice(-30).join('\n'), seconds: result.seconds },
     guesses: [], checks: [] };
@@ -135,7 +135,7 @@ function guess(repo, d, at) {
 
 async function check(repo, d) {
   if (!fs.existsSync(d.copy)) throw new UsageError(`the copy for ${d.id} is gone (${d.copy})`);
-  const r = await runBounded(d.cmd, { cwd: path.join(d.copy, d.cwd || ''), timeoutSec: 300, root: repo.root });
+  const r = await runBounded(d.cmd, { cwd: path.join(d.copy, d.cwd || ''), timeoutSec: d.timeoutSec || 300, root: repo.root });
   const diff = run('git', ['-C', d.copy, 'diff', '--', '.']).out.trim();
   const fixed = r.code === 0 && !r.timedOut;
   d.checks.push({ date: today(), fixed, changed: !!diff });
@@ -192,8 +192,7 @@ export async function drillCommand(argv) {
     if (!['easy', 'medium', 'hard'].includes(level)) throw new UsageError('--level is easy, medium or hard');
     const timeoutSec = v.timeout ? Number(v.timeout) : 300;
     if (!(timeoutSec > 0)) throw new UsageError('--timeout must be a number of seconds');
-    const cwd = (v.cwd || '').replace(/^\.\/?/, '');
-    if (cwd && !repo.files().some((f) => f.startsWith(cwd.replace(/\/?$/, '/')))) throw new UsageError(`--cwd ${cwd} is not a folder in the repository at ${repo.short}`);
+    const cwd = repoFolder(repo, v.cwd);
     return process.stdout.write(await plant(repo, o.positionals[0], { bugs: v.bug || [], cwd, level, timeoutSec }));
   }
   if (sub === 'list') {

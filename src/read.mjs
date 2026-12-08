@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './paths.mjs';
 import { DEPTHS, AUDIENCES, noteLine } from './learning.mjs';
-import { openRepo } from './evidence/repo.mjs';
+import { openRepo, lineCount } from './evidence/repo.mjs';
 import { activeKnowers, lineLink } from './evidence/who.mjs';
 import { buildPage, openBrowser } from './pages.mjs';
 
@@ -37,7 +37,7 @@ function readPrompt(brief, { question, repo, ref, commit }) {
   const [min, max] = SECTIONS[brief.depth];
   return fs.readFileSync(path.join(ROOT, 'prompts', 'read.md'), 'utf8')
     .replaceAll('{{question}}', question).replaceAll('{{repo}}', repo).replaceAll('{{ref}}', ref).replaceAll('{{commit}}', commit.slice(0, 8))
-    .replace('{{brief}}', lines.join('\n')).replaceAll('{{sections}}', `${min} to ${max}`)
+    .replace('{{brief}}', () => lines.join('\n')).replaceAll('{{sections}}', `${min} to ${max}`)
     .replaceAll('{{maxLines}}', String(MAX_LINES)).replaceAll('{{noteLines}}', String(NOTE_LINES));
 }
 
@@ -53,8 +53,8 @@ export function checkLesson(lesson, repo) {
     ids.add(s.id);
     const text = repo.has(s.file) ? repo.read(s.file) : null;
     if (text === null) { err.push(`${at}: ${s.file} is not a text file in the commit`); continue; }
-    const lines = text.split('\n');
-    if (s.start > s.end || s.end > lines.length) { err.push(`${at}: lines ${s.start}-${s.end} are not in ${s.file}, which has ${lines.length} lines`); continue; }
+    const lines = text.split('\n'), total = lineCount(text);
+    if (s.start < 1 || s.start > s.end || s.end > total) { err.push(`${at}: lines ${s.start}-${s.end} are not in ${s.file}, which has ${total} lines`); continue; }
     if (s.end - s.start + 1 > MAX_LINES) err.push(`${at}: ${s.end - s.start + 1} lines; keep a section to ${MAX_LINES} or split it`);
     let prev = s.start - 1;
     for (const n of s.notes) {
@@ -72,6 +72,7 @@ export function checkLesson(lesson, repo) {
     }
   }
   const checks = lesson.sections.filter((s) => s.check).length;
+  // The prompt asks for a check after about every second section; fewer than a third is what gets sent back.
   if (checks < Math.floor(lesson.sections.length / 3)) err.push(`only ${checks} section(s) end with a check; about every second section should`);
   for (const g of lesson.glossary) if (!words.includes(g.term.toLowerCase())) err.push(`glossary: "${g.term}" is not used anywhere in the lesson; use it or drop it`);
   return err;

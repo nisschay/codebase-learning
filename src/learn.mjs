@@ -206,7 +206,12 @@ function snapshot(repo, commit) {
   const tmp = `${dir}.part-${process.pid}`;
   fs.rmSync(tmp, { recursive: true, force: true });
   fs.mkdirSync(tmp, { recursive: true });
-  execFileSync('tar', ['-x', '-C', tmp], { input: execFileSync('git', ['-C', repo, 'archive', commit], { maxBuffer: 1 << 30 }) });
+  try {
+    execFileSync('tar', ['-x', '-C', tmp], { input: execFileSync('git', ['-C', repo, 'archive', commit], { maxBuffer: 1 << 30 }) });
+  } catch (e) {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    throw e;
+  }
   try { fs.renameSync(tmp, dir); } catch (e) { if (!fs.existsSync(dir)) throw e; fs.rmSync(tmp, { recursive: true, force: true }); }
   return dir;
 }

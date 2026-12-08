@@ -146,6 +146,7 @@ export function validate(sb, repo, limits = DEFAULT_LIMITS, runs = {}) {
     if (n < lo || n > hi) err.push(`${at}: narration is ${n} words, keep it between ${lo} and ${hi}`);
     for (const text of [sc.say, sc.reveal].filter(Boolean)) {
       if (/[_`/\\{}[\]<>]|\b[a-z]+[A-Z]\w*\b|\b\w+\.\w+\(/.test(text)) err.push(`${at}: narration has code-like text a voice can't say: write it as plain words`);
+      // The prompt's target is under 22 words; only a sentence well past it is sent back, so a near miss costs no round.
       for (const s of text.match(/[^.!?]+[.!?]*/g) || []) if (words(s) > 26) err.push(`${at}: sentence "${s.trim().slice(0, 50)}..." is ${words(s)} words, keep sentences under 22`);
     }
     let rows = 0;
@@ -162,6 +163,7 @@ export function validate(sb, repo, limits = DEFAULT_LIMITS, runs = {}) {
       if (lines.slice(start - 1, end).every((l) => !l.trim())) err.push(`${at}: ${file}:${start}-${end} is blank`);
       rows += end - start + 1;
     });
+    // limits.codeLines has two lines of slack over the prompt's target (learning.mjs limitsFor); the message names the target.
     if (rows > limits.codeLines) err.push(`${at}: shows ${rows} lines of code, keep it to ${limits.codeLines - 2}`);
     const say = sc.say.toLowerCase();
     const cue = (c, what) => { if (c && !say.includes(c.toLowerCase())) err.push(`${at}: ${what} "${c}" is not an exact phrase from its say`); };

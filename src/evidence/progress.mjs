@@ -74,7 +74,7 @@ export async function progressCommand(argv) {
   if (add) {
     const confidence = Number(o.confidence);
     const m = /^(\d+)\/(\d+)$/.exec(o.score || '');
-    if (!o.part || !(confidence >= 1 && confidence <= 5) || !m || +m[2] === 0 || +m[1] > +m[2]) throw new UsageError('progress add needs --part, --confidence 1-5 and --score <right>/<asked>');
+    if (!o.part || !(Number.isInteger(confidence) && confidence >= 1 && confidence <= 5) || !m || +m[2] === 0 || +m[1] > +m[2]) throw new UsageError('progress add needs --part, --confidence (a whole number from 1 to 5) and --score <right>/<asked>');
     p.data.sessions.push({ date: today(), part: o.part, confidence, score: +m[1] / +m[2], raw: o.score, weakest: o.weakest || '', at: o.at || '' });
     saveProgress(p);
     console.log(`Recorded for ${learner}: ${o.part}, confidence ${confidence}/5, score ${o.score}.\n${describeCalibration(p.data.sessions)}\nSaved in ${p.file}`);

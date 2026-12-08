@@ -1,6 +1,7 @@
 // Scratch worktrees and bounded command runs. Anything that changes or runs code to learn from it happens in a
 // detached worktree of the commit under the system temp folder, and the worktree is always removed: on success, on
-// error, and on Ctrl-C.
+// error, and on Ctrl-C. A copy left by a process that was killed outright (SIGKILL, a shell timeout) is removed by
+// the next run: each scratch folder names its process in OWNER.
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -28,6 +29,32 @@ function remove({ root, dir, wt }) {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
+const PREFIX = 'learn-code-scratch-', OWNER = '.learn-code-owner';
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+
+// Scratch folders whose process is gone. One with no owner file (from before owners were written) counts as gone
+// once it is a day old. Each worktree is removed through the repository it belongs to, read from its .git file.
+function sweep() {
+  const tmp = fs.realpathSync(os.tmpdir());
+  let names = [];
+  try { names = fs.readdirSync(tmp).filter((n) => n.startsWith(PREFIX)); } catch { return; }
+  for (const n of names) {
+    const dir = path.join(tmp, n);
+    try {
+      const owner = fs.existsSync(path.join(dir, OWNER)) ? Number(fs.readFileSync(path.join(dir, OWNER), 'utf8')) : null;
+      if (owner ? alive(owner) : Date.now() - fs.statSync(dir).mtimeMs < 864e5) continue;
+      for (const w of fs.readdirSync(dir).filter((x) => x !== OWNER)) {
+        const wt = path.join(dir, w);
+        let gitdir = null;
+        try { gitdir = /^gitdir: (.+)$/m.exec(fs.readFileSync(path.join(wt, '.git'), 'utf8'))?.[1]; } catch { /* never became a worktree */ }
+        const root = gitdir && path.resolve(gitdir.trim(), '..', '..', '..');
+        if (root && fs.existsSync(root)) remove({ root, dir, wt });
+      }
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch { /* another run is sweeping it, or it is not ours to judge */ }
+  }
+}
+
 function onSignal(sig) {
   for (const s of live) remove(s);
   live.clear();
@@ -50,7 +77,9 @@ export function linkLocal(root, wt, files) {
 
 // Runs fn(worktreePath) in a detached worktree of `repo.commit`, with linkLocal applied. Returns what fn returns.
 export async function withScratch(repo, fn) {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'learn-code-scratch-')));
+  sweep();
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), PREFIX)));
+  fs.writeFileSync(path.join(dir, OWNER), String(process.pid));
   const wt = path.join(dir, path.basename(repo.root) || 'repo');
   const entry = { root: repo.root, dir, wt };
   if (!live.size) { process.on('SIGINT', onSignal); process.on('SIGTERM', onSignal); }

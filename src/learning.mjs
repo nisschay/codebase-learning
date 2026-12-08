@@ -91,7 +91,7 @@ export function researchPrompt(brief, ctx) {
   }
   return template
     .replaceAll('{{question}}', ctx.question).replaceAll('{{repo}}', ctx.repo).replaceAll('{{ref}}', ctx.ref).replaceAll('{{commit}}', ctx.commit.slice(0, 8))
-    .replace('{{brief}}', lines.join('\n'))
+    .replace('{{brief}}', () => lines.join('\n'))
     .replaceAll('{{scenes}}', `${d.scenes[0]} to ${d.scenes[1]}${brief.quiz ? ' (plus the quiz)' : ''}`)
     .replaceAll('{{words}}', `${d.words[0]} to ${d.words[1]}`)
     .replaceAll('{{codeLines}}', String(d.codeLines));

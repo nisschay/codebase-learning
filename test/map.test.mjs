@@ -54,3 +54,20 @@ test('map lists the guides, the build and CI files, the files that change most, 
   assert.match(who, /`tools\/`: only Lin changed it|`app\/`: Ada made 75%/);
 });
 
+
+test('one person under several git names is counted once, by the name on most of their commits', (t) => {
+  const r = fixtureRepo([
+    { files: { 'pay/charge.sh': 'a\n' }, author: 'khuseel agarwal', email: 'k@work.example' },
+    { files: { 'pay/charge.sh': 'b\n' }, author: 'khuseel agarwal', email: 'k@work.example' },
+    { files: { 'pay/charge.sh': 'c\n' }, author: 'KhuseelAgarwal', email: 'k@home.example' },
+    { files: { 'pay/charge.sh': 'd\n' }, author: 'Khuseel Agrawal', email: 'k@work.example' },
+    { files: { 'pay/refund.sh': 'e\n' }, author: 'Grace' },
+  ]);
+  t.after(r.cleanup);
+  const who = cli(['who', 'pay/', '--no-gh'], { cwd: r.dir });
+  assert.equal(who.code, 0, who.err);
+  assert.match(who.out, /\| khuseel agarwal \| 4 commits here/);
+  assert.doesNotMatch(who.out, /KhuseelAgarwal|Agrawal/);
+  const map = cli(['map', '--no-gh'], { cwd: r.dir });
+  assert.match(map.out, /by 2 authors/);
+});

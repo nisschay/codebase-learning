@@ -54,7 +54,11 @@ export function myRecentPrs(repo, days = 14) {
 
 // The stack a PR is in, bottom first: down through bases that are other PRs' branches, then up through PRs based on it.
 export function stackOf(repo, number) {
-  const find = (q) => JSON.parse(run('gh', ['pr', 'list', '--state', 'all', '--limit', '5', ...q, '--json', 'number'], { cwd: repo }))[0];
+  // A branch name can be reused: of the PRs on it, newest first, an open or merged one beats one closed unmerged.
+  const find = (q) => {
+    const prs = JSON.parse(run('gh', ['pr', 'list', '--state', 'all', '--limit', '5', ...q, '--json', 'number,state'], { cwd: repo }));
+    return prs.find((p) => p.state !== 'CLOSED') || prs[0];
+  };
   const trunk = new Set([...TRUNK, run('gh', ['repo', 'view', '--json', 'defaultBranchRef', '--jq', '.defaultBranchRef.name'], { cwd: repo })]);
   const chain = [prView(repo, number)];
   if (!chain[0]) throw new Error(`can't read pull request #${number}`);
@@ -66,11 +70,17 @@ export function stackOf(repo, number) {
 // Lay out a stack in `dir` (base/, pr-N/, diffs/, PRS.md); repo/ is added by the caller's choice of top.
 function layoutStack(repo, chain, dir) {
   const git = gitIn(repo);
-  for (const p of chain) git('fetch', '--quiet', 'origin', `pull/${p.number}/head`);
-  try { git('fetch', '--quiet', 'origin', chain[0].baseRefName); } catch { /* offline, or a local-only branch */ }
+  const resolves = (ref) => { try { git('rev-parse', '--verify', '--quiet', `${ref}^{commit}`); return true; } catch { return false; } };
+  // Fetched only when missing, so a stack already seen works offline and makes no network call.
+  for (const p of chain) if (!resolves(p.headRefOid)) git('fetch', '--quiet', 'origin', `pull/${p.number}/head`);
+  const b = chain[0].baseRefName;
+  if (!resolves(`origin/${b}`) && !resolves(b)) {
+    try { git('fetch', '--quiet', 'origin', b); } catch { throw new Error(`can't find the base branch ${b} here or on origin`); }
+  }
+  const baseRef = resolves(`origin/${b}`) ? `origin/${b}` : b;
   const heads = chain.map((p) => p.headRefOid);
   // Like GitHub's own diff: each PR is compared with where it branched off the one below it.
-  const base = git('merge-base', `origin/${chain[0].baseRefName}`, heads[0]);
+  const base = git('merge-base', baseRef, heads[0]);
   const parents = heads.map((h, i) => (i === 0 ? base : git('merge-base', heads[i - 1], h)));
   const top = heads.at(-1);
   const trees = { base, repo: top }, treeParents = {}, tags = { base: 'before', repo: 'unchanged' };

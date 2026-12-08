@@ -5,7 +5,7 @@
 // removes the worktree. Nothing here knows a language or a test runner: the agent does.
 import fs from 'node:fs';
 import path from 'node:path';
-import { repoPath, run } from './repo.mjs';
+import { repoPath, run, lineCount } from './repo.mjs';
 import { UsageError } from '../errors.mjs';
 import { withScratch, runBounded } from './scratch.mjs';
 import { code, plural, short, clipLines } from './md.mjs';
@@ -24,7 +24,7 @@ export function parseOps(repo, probes = [], edits = []) {
     const file = repoPath(repo, m[1]);
     const text = repo.read(file);
     if (text === null) throw new UsageError(`${file} is binary or unreadable at ${repo.short}`);
-    const total = text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+    const total = lineCount(text);
     const start = +m[2], end = m[3] ? +m[3] : start;
     if (kind === 'probe' && m[3]) throw new UsageError(`--probe goes before one line (${file}:${start}); use --edit to replace a range`);
     if (start < 1 || end < start || end > total) throw new UsageError(`${file} has ${total} lines at ${repo.short}; asked for ${start}${end > start ? '-' + end : ''}`);
@@ -38,9 +38,14 @@ export function parseOps(repo, probes = [], edits = []) {
   probes.forEach((s) => parse(s, 'probe'));
   edits.forEach((s) => parse(s, 'edit'));
   if (!ops.length) throw new UsageError('give at least one --probe or --edit');
-  // Edits must not overlap each other; a probe may sit before an edited line (it goes in first).
+  // Edits must not overlap each other. A probe may sit before the first line of an edit (it goes in above the new
+  // lines), but not on a later line of it: those lines are replaced, and the probe with them.
   const ed = ops.filter((o) => o.kind === 'edit').sort((a, b) => a.file.localeCompare(b.file) || a.start - b.start);
   for (let i = 1; i < ed.length; i++) if (ed[i].file === ed[i - 1].file && ed[i].start <= ed[i - 1].end) throw new UsageError(`--edit ${ed[i].file}:${ed[i].start} overlaps the edit at line ${ed[i - 1].start}`);
+  for (const p of ops.filter((o) => o.kind === 'probe')) {
+    const e = ed.find((x) => x.file === p.file && p.start > x.start && p.start <= x.end);
+    if (e) throw new UsageError(`--probe ${p.file}:${p.start} is inside the lines --edit ${p.file}:${e.start}-${e.end} replaces; put it before line ${e.start}, or in the edit's own code`);
+  }
   ops.filter((o) => o.kind === 'probe').forEach((o, i) => { o.id = i; });
   return ops;
 }
@@ -67,12 +72,13 @@ export function applyOps(ops) {
   return out;
 }
 
-// JUnit-style XML reports (most test runners can write one; Gradle always does) written at or after `since`.
-// [{ suite, name, failed, out }]: `out` is what the test printed, which some runners keep out of the console.
-function junitReports(dir, since) {
-  const files = [];
+// Every .xml file under `dir`, with its modification time. Taken before a run, so the reports the run wrote are the
+// files that are new or changed after it: a checkout gives committed files a fresh time too, so time alone can't tell.
+const MAX_DEPTH = 12, MAX_FILES = 2000;
+function xmlFiles(dir) {
+  const files = new Map();
   const walk = (d, depth) => {
-    if (depth > 12 || files.length > 2000) return;
+    if (depth > MAX_DEPTH || files.size > MAX_FILES) return;
     let entries;
     try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
     for (const e of entries) {
@@ -80,11 +86,19 @@ function junitReports(dir, since) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p, depth + 1);
       else if (e.name.endsWith('.xml')) {
-        try { if (fs.statSync(p).mtimeMs >= since) files.push(p); } catch { /* gone */ }
+        try { files.set(p, fs.statSync(p).mtimeMs); } catch { /* gone */ }
       }
     }
   };
   walk(dir, 0);
+  return files;
+}
+
+// JUnit-style XML reports (most test runners can write one; Gradle always does) that are new or changed since
+// `before` (from xmlFiles). [{ suite, name, failed, out }]: `out` is what the test printed, which some runners keep
+// out of the console.
+function junitReports(dir, before) {
+  const files = [...xmlFiles(dir)].filter(([p, t]) => before.get(p) !== t).map(([p]) => p);
   const cases = [];
   for (const f of files) {
     let xml;
@@ -144,10 +158,10 @@ const stripAnsi = (s) => s.replace(ANSI, '');
 const failedTests = (reports) => [...new Set(reports.filter((c) => c.failed).map((c) => `${c.suite ? c.suite + ' > ' : ''}${c.name}`))];
 
 export async function runOnce(cmd, wt, cwd, timeoutSec, root) {
-  const since = Date.now() - 1000;
+  const before = xmlFiles(wt);
   const r = await runBounded(cmd, { cwd: path.join(wt, cwd || ''), timeoutSec, root });
   r.output = stripAnsi(r.output || '');
-  r.reports = junitReports(wt, since);
+  r.reports = junitReports(wt, before);
   r.failed = failedTests(r.reports);
   return r;
 }
@@ -158,7 +172,6 @@ export async function probeRun(repo, { cmd, cwd = '', probes = [], edits = [], b
   const ops = parseOps(repo, probes, edits);
   const changed = applyOps(ops);
   const dirty = [...changed.keys()].filter((f) => repo.ref === 'HEAD' && run('git', ['-C', repo.root, 'diff', '--quiet', 'HEAD', '--', f]).code !== 0);
-  if (cwd && !repo.has(cwd) && !repo.files().some((f) => f.startsWith(cwd.replace(/\/?$/, '/')))) throw new UsageError(`--cwd ${cwd} is not a folder in the repository at ${repo.short}`);
   const { before, result } = await withScratch(repo, async (wt) => {
     const before = baseline ? await runOnce(cmd, wt, cwd, timeoutSec, repo.root) : null;
     for (const [f, text] of changed) fs.writeFileSync(path.join(wt, f), text);

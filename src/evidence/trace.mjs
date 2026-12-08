@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { openRepo } from './repo.mjs';
+import { openRepo, repoFolder } from './repo.mjs';
 import { UsageError } from '../errors.mjs';
 import { probeRun, renderProbe, MARK } from './probe.mjs';
 
@@ -45,7 +45,7 @@ export async function traceCommand(argv) {
   const show = v.show ? Number(v.show) : 8;
   if (!(show > 0)) throw new UsageError('--show must be a positive number');
   const repo = openRepo(v.repo || '.', v.ref || 'HEAD');
-  const r = await probeRun(repo, { cmd: o.positionals[0], cwd: (v.cwd || '').replace(/^\.\/?/, ''), probes: v.probe || [], edits: v.edit || [], baseline: !!v.baseline, timeoutSec });
+  const r = await probeRun(repo, { cmd: o.positionals[0], cwd: repoFolder(repo, v.cwd), probes: v.probe || [], edits: v.edit || [], baseline: !!v.baseline, timeoutSec });
   process.stdout.write(renderProbe(r, { showN: show }));
   const id = logRun(r, process.env.LEARN_CODE_TRACE_LOG);
   if (id) process.stdout.write(`\nThis run is logged as \`${id}\`: cite it as the \`run\` of a scene that shows what it printed or what failed.\n`);

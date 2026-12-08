@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { openRepo } from './repo.mjs';
+import { openRepo, lineCount } from './repo.mjs';
 import { UsageError } from '../errors.mjs';
 import { loadProgress, saveProgress, today } from './progress.mjs';
 import { table } from './md.mjs';
@@ -46,7 +46,7 @@ export function checkAreas(repo, d) {
     if (a.start) {
       const m = /^(.+):(\d+)$/.exec(a.start);
       const text = m && repo.has(m[1]) ? repo.read(m[1]) : null;
-      if (!text || +m[2] < 1 || +m[2] > text.split('\n').length) err.push(`${at}: start ${a.start} is not a <file>:<line> at ${repo.short}`);
+      if (!text || +m[2] < 1 || +m[2] > lineCount(text)) err.push(`${at}: start ${a.start} is not a <file>:<line> at ${repo.short}`);
     }
   }
   const links = Array.isArray(d.links) ? d.links : [];
