@@ -133,3 +133,18 @@ test('--cwd is a folder inside the repository', (t) => {
   assert.match(ok.out, /Exit code/);
   assert.equal(worktrees(r.dir), 1);
 });
+
+test('the checkout\'s virtualenv is linked into the scratch copy, so `.venv/bin/<tool>` runs there', (t) => {
+  const r = shRepo();
+  t.after(r.cleanup);
+  // Not committed, like a real virtualenv: only the checkout has it.
+  fs.mkdirSync(path.join(r.dir, '.venv', 'bin'), { recursive: true });
+  fs.writeFileSync(path.join(r.dir, '.venv', 'pyvenv.cfg'), 'home = /usr/bin\n');
+  fs.writeFileSync(path.join(r.dir, '.venv', 'bin', 'runtests'), '#!/bin/sh\nexec sh test/run.sh\n', { mode: 0o755 });
+  const { code, out, err } = cli(['trace', '.venv/bin/runtests', '--probe', `lib/charge.sh:4=echo "${MARK} amount=$amount" >&2`], { cwd: r.dir });
+  assert.equal(code, 0, err);
+  assert.match(out, /printed 2 times/);
+  assert.match(out, /Exit code 0/);
+  assert.ok(fs.existsSync(path.join(r.dir, '.venv', 'bin', 'runtests')), 'the checkout\'s own virtualenv is untouched');
+  assert.equal(worktrees(r.dir), 1);
+});
