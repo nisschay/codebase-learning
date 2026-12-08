@@ -37,9 +37,24 @@ Then ask your agent things like:
 | `learn-code why <file>:<line>` | The commits, PRs, review comments and issues behind those lines |
 | `learn-code trace "<test command>" --probe ...` | Runs the repo's own tests in a scratch copy with a print added, and shows the real values |
 | `learn-code trace ... --edit <lines>= --baseline` | Deletes lines and reports which tests fail only without them, or that none do |
+| `learn-code who <file>:<line>` | Who still around knows that code, from who wrote and reviewed it; `who ask` saves a question for them and `who asks` drafts the message |
+| `learn-code areas rate` | A map of the repo's areas where you mark each one Know, Fuzzy or New to me, so the agent starts next to what you know |
+| `learn-code drill plant ...` | A copy of the code with one real bug planted that the tests catch; you find and fix it, the agent hints a rung at a time |
 | `learn-code bank`, `progress` | Shared questions pinned to lines, spaced reviews, and how well your confidence matches your score |
 
 Everything that runs code does it in a throwaway `git worktree`. Your checkout is never touched.
+
+![The areas map: the repo's parts as cards joined by what they do to each other, each marked Know, Fuzzy or New to me](docs/images/areas-map.jpg)
+
+## Reading pages
+
+```sh
+learn-code --repo . --mode read --question "How does a retry decide to stop?"
+```
+
+One HTML file with the real code in rows and each row translated into plain words beside it, a check after every other stretch, a glossary on hover, and who to ask about each stretch. **Try it first** covers the notes so you translate each row yourself before you look. Claude picks the stretches; every range is checked against the commit and every line that is not blank must have a note.
+
+![A reading page: real code in rows on the left, the plain-words note for each row on the right, a section list with progress on the side](docs/images/read-page.jpg)
 
 ## Videos
 

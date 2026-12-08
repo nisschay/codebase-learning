@@ -1,0 +1,59 @@
+// The learner-facing tools where a slip would mislead: a drill must plant the candidate the tests catch, and the
+// areas and reading-page checks must hold the agent's paths and line ranges to the commit.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fixtureRepo, cli } from './evidence-helpers.mjs';
+import { openRepo } from '../src/evidence/repo.mjs';
+import { checkAreas } from '../src/evidence/areas.mjs';
+import { checkLesson } from '../src/read.mjs';
+
+const ADD = 'a=$1\nb=$2\necho $((a + b))\n';
+const TEST = 'out=$(sh add.sh 2 3)\nif [ "$out" = 5 ]; then echo "ok add"; else echo "FAIL add: expected 5, got $out"; exit 1; fi\n';
+
+test('drill plants the candidate the tests catch, judges guesses, and sees the fix', () => {
+  const r = fixtureRepo([{ files: { 'add.sh': ADD, 'test.sh': TEST } }]);
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-home-'));
+  try {
+    // The first candidate changes nothing the test sees, so whichever order they are tried in, the second is planted.
+    const plant = cli(['drill', 'plant', 'sh test.sh', '--bug', 'add.sh:2=b=$2  # same', '--bug', 'add.sh:3=echo $((a - b))', '--level', 'easy'], { cwd: r.dir, home });
+    assert.equal(plant.code, 0, plant.err);
+    assert.doesNotMatch(plant.out, /a - b/, 'the planted change is not shown');
+    const id = plant.out.match(/\bd\d+\b/)[0];
+    const meta = JSON.parse(fs.readFileSync(fs.readdirSync(path.join(home, '.learn-code', 'drills'), { recursive: true }).map((f) => path.join(home, '.learn-code', 'drills', f)).find((f) => f.endsWith(`${id}.json`)), 'utf8'));
+    assert.match(fs.readFileSync(path.join(meta.copy, 'add.sh'), 'utf8'), /a - b/);
+
+    assert.doesNotMatch(cli(['drill', 'guess', id, '--at', 'test.sh:1'], { cwd: r.dir, home }).out, /\*\*Yes/);
+    assert.match(cli(['drill', 'guess', id, '--at', 'add.sh:3'], { cwd: r.dir, home }).out, /\*\*Yes: add\.sh:3/);
+    assert.match(cli(['drill', 'check', id], { cwd: r.dir, home }).out, /\*\*Not fixed yet/);
+    fs.writeFileSync(path.join(meta.copy, 'add.sh'), ADD);
+    assert.match(cli(['drill', 'check', id], { cwd: r.dir, home }).out, /\*\*Fixed:/);
+    assert.match(cli(['drill', 'reveal', id, '--hints', '2'], { cwd: r.dir, home }).out, /a - b/);
+  } finally {
+    r.cleanup();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('areas and reading lessons are checked against the commit', () => {
+  const r = fixtureRepo([{ files: { 'src/a.py': 'def f(x):\n\n    return x + 1\n', 'src/b.py': 'B = 2\n', 'README.md': 'hi\n' } }]);
+  try {
+    const repo = openRepo(r.dir);
+    const area = (id, paths) => ({ id, name: id, does: 'Does a thing.', paths });
+    const errs = checkAreas(repo, { summary: 'A tiny repo.', areas: [area('a', ['src/a.py']), area('b', ['src/']), area('c', ['README.md']), area('d', ['nope/'])], links: [{ from: 'a', to: 'zz', label: 'calls' }] });
+    assert.ok(errs.some((e) => e.includes('nope/')), errs.join('\n'));
+    assert.ok(errs.some((e) => e.includes('zz')), errs.join('\n'));
+    assert.equal(errs.length, 2, errs.join('\n'));
+
+    const lesson = (notes, extra = {}) => ({ title: 'T', why: 'W', summary: ['S'], next: [], glossary: [], ...extra,
+      sections: [{ id: 'f', title: 'f', why: 'w', file: 'src/a.py', start: 1, end: 3, notes, check: { q: 'q', options: [{ text: 'a', right: true, why: 'y' }, { text: 'b', right: false, why: 'n' }, { text: 'c', right: false, why: 'n' }] } }] });
+    assert.deepEqual(checkLesson(lesson([{ start: 1, end: 1, text: 'Define f.' }, { start: 3, end: 3, text: 'Add one.' }]), repo), []);
+    assert.match(checkLesson(lesson([{ start: 1, end: 1, text: 'Define f.' }]), repo).join('\n'), /line 3 of src\/a\.py has no note/);
+    assert.match(checkLesson(lesson([{ start: 1, end: 9, text: 'All.' }]), repo).join('\n'), /outside the section/);
+    assert.match(checkLesson(lesson([{ start: 1, end: 3, text: 'All.' }], { glossary: [{ term: 'monad', plain: 'p' }] }), repo).join('\n'), /"monad" is not used/);
+  } finally {
+    r.cleanup();
+  }
+});

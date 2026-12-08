@@ -1,4 +1,5 @@
-// `learn-code learn`: watch a narrated explainer video of real code, practise with an interactive tutor, or both.
+// `learn-code learn`: watch a narrated explainer video of real code, practise with an interactive tutor, or both;
+// or read the real code with every line translated beside it (src/read.mjs).
 // Watch: snapshot the commit -> Claude reads it and writes a storyboard shaped by your choices -> checks, with
 // Claude fixing what fails -> Kokoro voices it -> the player renders frames -> ffmpeg muxes.
 // Practise: a Claude Code session in a scratch copy of the code, running the codebase-tutor skill.
@@ -17,13 +18,14 @@ import { runClaude } from './claude.mjs';
 import { resolveCommit } from './git.mjs';
 import { UsageError } from './errors.mjs';
 import { PRACTICE, startTutor } from './tutor.mjs';
+import { readLesson } from './read.mjs';
 import { finish } from './finish.mjs';
 import { myRecentPrs, stackOf, prSource, changesSource, historySource, incidentSource } from './sources.mjs';
 import { STYLES, DEPTHS, AUDIENCES, FOCUS, PACES, DEFAULT_BRIEF, schemaFor, limitsFor, researchPrompt } from './learning.mjs';
 
 export const usage = `usage: learn-code [learn] --repo <git repo> [--ref HEAD] [options]
   With no options in a terminal, it asks what you want, step by step. Every answer can be given as a flag instead.
-  --mode watch|practice|both        --question "<what to learn>"
+  --mode watch|practice|both|read   --question "<what to learn>"   (read: a page of the real code, translated line by line)
   Instead of part of the codebase, a video about:
     --pr <number>                     a pull request and the stack it is in (--single for just that one)
     --changes 7d|<from>..<to>         what changed over a stretch of time (try --audience consumer for client teams)
@@ -140,15 +142,16 @@ export async function learn(argv) {
     mode ??= await select({ message: 'How do you want to learn?', choices: [
       { value: 'watch', name: 'Watch a video', description: 'A narrated explainer built from the real code, in the style and depth you choose.' },
       { value: 'practice', name: 'Practise with a tutor', description: 'An interactive Claude session that questions, drills and sets exercises on the real code.' },
-      { value: 'both', name: 'Both: watch, then practise', description: 'The tutor knows what the video showed and builds on it.' }] });
+      { value: 'both', name: 'Both: watch, then practise', description: 'The tutor knows what the video showed and builds on it.' },
+      { value: 'read', name: 'Read the code, translated', description: 'A page of the real code with every line explained beside it, checks along the way and who to ask.' }] });
     if (!o.audience) brief.audience = await select({ message: 'Who is learning?', choices: choices(AUDIENCES) });
-    if (mode !== 'practice' && !o.style && !source) brief.style = await select({ message: 'Which way of learning suits you?', choices: choices(STYLES), pageSize: 8 });
-    if (mode !== 'watch' && !practiceMode) practiceMode = await select({ message: 'How should the tutor work with you?', choices: choices(PRACTICE) });
+    if ((mode === 'watch' || mode === 'both') && !o.style && !source) brief.style = await select({ message: 'Which way of learning suits you?', choices: choices(STYLES), pageSize: 8 });
+    if ((mode === 'practice' || mode === 'both') && !practiceMode) practiceMode = await select({ message: 'How should the tutor work with you?', choices: choices(PRACTICE) });
     if (!o.depth) brief.depth = await select({ message: 'How deep?', default: 'standard', choices: choices(DEPTHS) });
     if (!o.focus) brief.focus = await checkbox({ message: 'Anything to focus on? (space to pick, enter to skip)', choices: FOCUS.map((f) => ({ value: f, name: f })) });
     if (!o.known) brief.known = await input({ message: 'What do you already know about it? (optional)' });
     if (!o.skip) brief.skip = await input({ message: 'Anything to leave out? (optional)' });
-    if (mode !== 'practice') {
+    if (mode === 'watch' || mode === 'both') {
       if (brief.style !== 'recall' && !o.quiz && !o['no-quiz']) brief.quiz = await confirm({ message: 'End the video with a short quiz?', default: brief.quiz });
       if (!o.pace) brief.pace = await select({ message: 'Narration pace?', default: 'normal', choices: Object.entries(PACES).map(([value, v]) => ({ value, name: v.label })) });
     }
@@ -167,7 +170,7 @@ export async function learn(argv) {
   mode ??= 'watch';
   practiceMode ??= 'socratic';
   if (!question) throw new UsageError('--question is required when not running interactively');
-  if (!['watch', 'practice', 'both'].includes(mode)) throw new UsageError(`unknown --mode ${mode}`);
+  if (!['watch', 'practice', 'both', 'read'].includes(mode)) throw new UsageError(`unknown --mode ${mode}`);
   for (const [k, set] of [['style', STYLES], ['depth', DEPTHS], ['audience', AUDIENCES], ['pace', PACES]]) if (!set[brief[k]]) throw new UsageError(`unknown --${k} ${brief[k]}`);
   if (!PRACTICE[practiceMode]) throw new UsageError(`unknown --practice ${practiceMode}`);
   const unknownFocus = brief.focus.filter((f) => !FOCUS.includes(f));
@@ -176,13 +179,19 @@ export async function learn(argv) {
   if (o['dry-run']) { console.log(JSON.stringify({ mode, practice: practiceMode, question, ...brief }, null, 2)); return; }
   const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
   // Named after the repository too, so the same question about two repositories never shares a run.
-  const slug = o.slug || [slugify(path.basename(repo)), ...(source ? [source.slug, brief.depth] : [slugify(question), brief.style, brief.depth])].join('-');
+  const slug = o.slug || [slugify(path.basename(repo)), ...(source ? [source.slug, brief.depth] : [slugify(question), mode === 'read' ? 'read' : brief.style, brief.depth])].join('-');
   const run = path.join(RUNS, slug);
   fs.mkdirSync(run, { recursive: true });
   fs.writeFileSync(path.join(run, 'brief.json'), JSON.stringify({ question, mode, practice: practiceMode, ...brief }, null, 2) + '\n');
-  log(`${mode === 'practice' ? PRACTICE[practiceMode].label : source ? source.style : STYLES[brief.style].label}, ${DEPTHS[brief.depth].label.toLowerCase()}: "${question}"`);
+  log(`${mode === 'practice' ? PRACTICE[practiceMode].label : mode === 'read' ? 'Reading page' : source ? source.style : STYLES[brief.style].label}, ${DEPTHS[brief.depth].label.toLowerCase()}: "${question}"`);
 
-  // ---------- 4. watch ----------
+  // ---------- 4. read ----------
+  if (mode === 'read') {
+    await readLesson({ run, repoPath: repo, repoName, ref, commit, question, brief, claude, fresh: o.fresh, open: interactive, log });
+    return;
+  }
+
+  // ---------- 5. watch ----------
   let sb = null;
   if (mode !== 'practice') {
     const schema = schemaFor(brief), limits = limitsFor(brief);
@@ -259,7 +268,7 @@ export async function learn(argv) {
     await finish(run, sb, repo, { video: !o['no-video'], open: interactive, log });
   }
 
-  // ---------- 5. practise ----------
+  // ---------- 6. practise ----------
   if (mode !== 'watch') {
     if (source) throw new UsageError('practice works on part of the codebase, not on a ' + pick);
     if (mode === 'both' && interactive) {

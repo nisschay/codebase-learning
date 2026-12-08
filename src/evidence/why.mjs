@@ -49,7 +49,7 @@ export function cleanPrBody(b) {
   return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-function prsFor(repo, commits) {
+export function prsFor(repo, commits) {
   const gh = repo.gh();
   const found = new Map(); // number -> { number, commits: [] }
   for (const c of commits) {

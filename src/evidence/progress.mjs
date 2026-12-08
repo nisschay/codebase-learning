@@ -18,6 +18,7 @@ import { HOME } from '../paths.mjs';
 import { openRepo } from './repo.mjs';
 import { UsageError } from '../errors.mjs';
 import { table, plural } from './md.mjs';
+import { drillRows, DRILL_HEADERS } from './drill.mjs';
 
 export const INTERVALS = [0, 1, 3, 7, 16, 35];
 const DAY = 864e5;
@@ -130,7 +131,14 @@ export async function progressCommand(argv) {
     out.push('## Bank questions', '', `${plural(qs.length, 'question')} answered; ${qs.filter(([, q]) => q.due <= t).length} due now (run \`learn-code bank due\`).`, '',
       table(['question', 'box', 'due', 'last score', 'last confidence'], qs.sort((a, b) => a[1].due.localeCompare(b[1].due)).slice(0, 15).map(([id, q]) => [id, q.box, q.due, q.history.at(-1).score, `${q.history.at(-1).confidence}/5`])), '');
   }
-  if (!sessions.length && !qs.length) out.push('Nothing recorded yet. After a calibration check: `learn-code progress add --part ... --confidence N --score R/A --weakest "..."`.');
+  const drills = p.data.drills || [], asks = (p.data.asks || []).filter((a) => a.status === 'open'), areas = p.data.areas;
+  if (areas?.ratings) {
+    const by = (k) => Object.entries(areas.ratings).filter(([, r]) => r === k).map(([id]) => areas.names?.[id] || id);
+    out.push('## Areas they rated', '', `On ${areas.date}: knows ${by('know').join(', ') || 'none'}; fuzzy on ${by('fuzzy').join(', ') || 'none'}; new to ${by('unknown').join(', ') || 'none'}. \`learn-code areas\` shows where to start.`, '');
+  }
+  if (drills.length) out.push('## Break-it drills', '', table(DRILL_HEADERS, drillRows(drills.slice(-10))), '');
+  if (asks.length) out.push('## Questions saved for people', '', `${plural(asks.length, 'open question')}: \`learn-code who asks\` groups them by person, with messages ready to send.`, '');
+  if (!sessions.length && !qs.length && !drills.length && !asks.length && !areas) out.push('Nothing recorded yet. After a calibration check: `learn-code progress add --part ... --confidence N --score R/A --weakest "..."`.');
   out.push(`Stored in ${p.file}`);
   console.log(out.join('\n'));
 }
