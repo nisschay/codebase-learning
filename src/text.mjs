@@ -17,7 +17,7 @@ export function displayVisual(v) {
     return looksLikeCode(s) ? s : fixIds(s);
   };
   const out = { ...v };
-  for (const k of ['prompt', 'answer', 'subject', 'from', 'to', 'chip', 'run', 'before', 'after', 'verdict']) out[k] = fix(v[k]);
+  for (const k of ['prompt', 'answer', 'subject', 'from', 'to', 'chip', 'run', 'before', 'after', 'verdict', 'guard']) out[k] = fix(v[k]);
   if (v.lines) out.lines = v.lines.map(unwrapBackticks);
   if (v.items) out.items = v.items.map((it) => ({ ...it, label: fix(it.label), note: fix(it.note) }));
   if (v.rows) out.rows = v.rows.map((r) => r.map(fix));

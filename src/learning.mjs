@@ -18,8 +18,8 @@ export const STYLES = {
   example: {
     label: 'Worked example',
     hint: 'One real input followed all the way through, with the values a real run printed at each step.',
-    guide: 'Pick one concrete input that a real test already feeds this code, and name it in the intro. Run that test with probes at the stops that matter, and at each of those stops show what was printed with a `values` visual: real values, never invented ones. Keep the same labels from stop to stop so the viewer sees the data change. Probe several stops in one run when you can.',
-    runs: true, needs: { values: 2 },
+    guide: 'Pick one concrete input that a real test already feeds this code, and name it in the intro. Run that test with probes at the stops that matter, and at each of those stops show what was printed with a `values` visual: real values, never invented ones. To show the data change, show the same probe again at a later print. Probe several stops in one run when you can.',
+    runs: true, needs: { values: 2 }, look: 'example',
   },
   socratic: {
     label: 'Socratic',
@@ -39,8 +39,8 @@ export const STYLES = {
   breaks: {
     label: 'What breaks without it',
     hint: 'Delete the important lines one at a time, run the tests, and see what fails and what nothing protects.',
-    guide: 'Show briefly what the code does. Then pick the 2 to 4 lines or blocks that look most important (guards, checks, cleanup, retries, ordering) and for each: what it is for, then a `verdict` scene from a real run with those lines deleted and the tests run as committed and without them. A run where nothing fails is a finding, not a failure: say the lines are unprotected and what a test for them would check. Close with what is protected and what is not.',
-    runs: true, needs: { verdict: 2 },
+    guide: 'Show briefly what the code does. Then pick the 2 to 4 lines or blocks that look most important (guards, checks, cleanup, retries, ordering) and for each: what it is for, then a `verdict` scene from a real run with those lines deleted and the tests run as committed and without them. A run where nothing fails is a finding, not a failure: say the lines are unprotected and what a test for them would check. Give each verdict a `guard`, the short name of the lines it deletes, for the scoreboard. Close with what is protected and what is not.',
+    runs: true, needs: { verdict: 2 }, look: 'breaks',
   },
   rebuild: {
     label: 'Build it up from scratch',

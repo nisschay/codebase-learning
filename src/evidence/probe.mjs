@@ -205,8 +205,8 @@ export function renderProbe({ repo, cmd, cwd, ops, before, result, hits, dirty }
         continue;
       }
       out.push(`**Probe ${p.id + 1} (${at}) printed ${plural(mine.length, 'time')}:**`, '');
-      const shown = mine.slice(0, showN).map((h) => `${h.test ? `[${h.test}] ` : ''}${short(h.value, 200)}`);
-      out.push(code(shown.join('\n') + (mine.length > shown.length ? `\n[... ${mine.length - shown.length} more]` : ''), ''), '');
+      const shown = mine.slice(0, showN).map((h, n) => `#${n + 1} ${h.test ? `[${h.test}] ` : ''}${short(h.value, 200)}`);
+      out.push(code(shown.join('\n') + (mine.length > shown.length ? `\n[... ${mine.length - shown.length} more; --show ${mine.length} lists them]` : ''), ''), '');
     }
   }
 

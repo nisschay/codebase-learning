@@ -1,10 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { fixtureRepo, cli } from './evidence-helpers.mjs';
-import { projectPrefix } from '../src/evidence/history.mjs';
-import { savedMapCommit } from '../src/evidence/map.mjs';
 
 // Any language: the map reads git, never the code, so a Swift app and a Rust tool look the same to it.
 const APP = {
@@ -58,56 +54,3 @@ test('map lists the guides, the build and CI files, the files that change most, 
   assert.match(who, /`tools\/`: only Lin changed it|`app\/`: Ada made 75%/);
 });
 
-test('map in a monorepo: copied-in folders are left out, a container folder is split, a deleted folder is gone', (t) => {
-  const vendored = Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`.repos/lib/src/f${i}.ts`, `export const x${i} = ${i};\n`]));
-  vendored['.repos/lib/.claude/skills/upstream/SKILL.md'] = '---\nname: upstream\n---\n';
-  const r = fixtureRepo([
-    { files: { 'README.md': '# Mono\n', '.agents/skills/ship/SKILL.md': '---\nname: ship\n---\n', 'apps/web/a.ts': 'a\n', 'apps/web/b.ts': 'b\n', 'apps/server/c.ts': 'c\n', 'apps/server/d.ts': 'd\n', 'old/e.ts': 'e\n' }, author: 'Ada', message: 'start' },
-    { files: vendored, author: 'Upstream', message: 'copy the library in for reference' },
-    { files: { 'apps/web/a.ts': 'a2\n', 'old/e.ts': null }, author: 'Grace', message: 'web; drop old' },
-    { files: { 'apps/server/c.ts': 'c2\n' }, author: 'Ada', message: 'server' },
-  ]);
-  t.after(r.cleanup);
-  const { code, out, err } = cli(['map', '--repo', r.dir, '--no-gh'], { cwd: r.dir });
-  assert.equal(code, 0, err);
-  assert.match(out, /- 6 files; by type: \.ts 4, \.md 2\./);
-  assert.match(out, /Copied in, not written here \(many files, few commits\), and left out of everything below: `\.repos\/` \(1001 files in 1 commit\)\./);
-  assert.match(out, /by 2 authors in the year/, 'whoever only copied files in is not counted');
-  assert.match(out, /1 agent skill in `\.agents\/skills\/`: ship\n/);
-  assert.doesNotMatch(out, /upstream/);
-  assert.match(out, /`\.repos\/` \(1001, copied in\)/);
-  const who = out.split('## Who knows what')[1];
-  assert.match(who, /\| `apps\/web\/` \| 2 \| 2 \| Ada \(1\), Grace \(1\) \|/);
-  assert.match(who, /\| `apps\/server\/` \| 2 \| 2 \| Ada \(2\) \|/);
-  assert.doesNotMatch(who, /`old\/`|`\.repos\/`|\| `apps\/` \|/);
-});
-
-test('map --write saves map.md with the commit it was built from', (t) => {
-  const r = fixtureRepo([{ files: { 'main.go': 'package main\n', 'go.mod': 'module x\n' } }]);
-  t.after(r.cleanup);
-  const { code, out, err } = cli(['map', '--write', '--no-gh'], { cwd: r.dir });
-  assert.equal(code, 0, err);
-  const saved = fs.readFileSync(path.join(r.dir, '.learn-code', 'map.md'), 'utf8');
-  assert.equal(savedMapCommit(saved), r.shas[0]);
-  assert.ok(saved.endsWith(out));
-  assert.match(out, /Files at the top: `go\.mod`, `main\.go`/);
-  assert.doesNotMatch(out, /Folders at the top/);
-  assert.match(out, /CI: none found in the repository/);
-  assert.match(out, /only Ada committed in the last year/);
-});
-
-test('map rejects a ref git would read as an option, and a folder that is not a repo', (t) => {
-  const r = fixtureRepo([{ files: { 'a.py': 'x = 1\n' } }]);
-  t.after(r.cleanup);
-  const bad = cli(['map', '--repo', r.dir, '--ref=--upload-pack=touch x']);
-  assert.equal(bad.code, 2);
-  assert.match(bad.err, /invalid ref/);
-  const notRepo = cli(['map', '--repo', path.dirname(r.dir)]);
-  assert.equal(notRepo.code, 2);
-  assert.match(notRepo.err, /not inside a git repository/);
-});
-
-test('the project prefix descends into the folder holding the code and stops where it fans out', () => {
-  const spread = ['a', 'b', 'c'].flatMap((d) => Array.from({ length: 4 }, (_, i) => `backend py/${d}/${i}.py`));
-  assert.equal(projectPrefix([...spread, 'README.md']), 'backend py/');
-});

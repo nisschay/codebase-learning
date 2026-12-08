@@ -4,9 +4,10 @@
 <style>
 /* Transit map: the request is a train, files are stations, anything travelling back is a second line.
    Everything is a pure function of time: init(storyboard) once, then renderAt(t) per frame. */
-:root{--paper:#F3EEE6;--paper2:#EAE3D7;--ink:#16181D;--mute:#7C766C;--line:#2445D6;--relay:#0E9F6E;--train:#FF6B1A;--code:#15171C;--codeink:#E7E3DA}
+:root{--paper:#F3EEE6;--paper2:#EAE3D7;--ink:#16181D;--mute:#7C766C;--line:#2445D6;--relay:#0E9F6E;--train:#FF6B1A;--code:#15171C;--codeink:#E7E3DA;--card:#fff;--good:#DDF3EA;--goodink:#0B6B4B;--bad:#FBE0DE;--badink:#B42318}
 *{box-sizing:border-box;margin:0}
-html,body{width:1920px;height:1080px;overflow:hidden;background:var(--paper);color:var(--ink);font:500 24px/1.4 "IBM Plex Sans",system-ui,sans-serif}
+html,body{width:1920px;height:1080px;overflow:hidden}
+body{background:var(--paper);color:var(--ink);font:500 24px/1.4 "IBM Plex Sans",system-ui,sans-serif}
 #stage{position:absolute;inset:0}
 .disp{font-family:Archivo,system-ui,sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.02}
 .mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
@@ -33,7 +34,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--paper);col
 #cap{position:absolute;left:160px;right:160px;bottom:44px;text-align:center;font-size:32px;font-weight:500;line-height:1.3;min-height:84px;display:flex;align-items:flex-end;justify-content:center}
 #cap span{background:var(--paper);padding:2px 10px;border-radius:6px}
 /* visuals */
-.row{position:absolute;left:0;width:700px;display:flex;align-items:center;gap:20px;padding:0 24px;border-radius:16px;background:#fff;box-shadow:0 2px 0 var(--paper2)}
+.row{position:absolute;left:0;width:700px;display:flex;align-items:center;gap:20px;padding:0 24px;border-radius:16px;background:var(--card);box-shadow:0 2px 0 var(--paper2)}
 .row .tx{display:flex;flex-direction:column;min-width:0}
 .row .k{font-family:Archivo,sans-serif;font-weight:800;font-size:28px;line-height:1.1}
 .row .v{color:var(--mute);font-size:21px;line-height:1.3}
@@ -41,57 +42,110 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--paper);col
 .tick.sm{width:30px;height:30px}.tick.sm::after{left:10px;top:5px;width:7px;height:14px;border-width:0 3px 3px 0}
 .tick::after{content:"";position:absolute;left:14px;top:8px;width:9px;height:18px;border-right:4px solid #fff;border-bottom:4px solid #fff;transform:rotate(45deg)}
 .num{width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--paper);flex:none;display:grid;place-items:center;font:800 22px Archivo,sans-serif}
-.chip{position:absolute;left:0;display:inline-flex;align-items:center;gap:10px;padding:8px 18px;border-radius:999px;font-size:22px;font-weight:600;background:#fff;border:2px solid var(--ink);white-space:nowrap}
+.chip{position:absolute;left:0;display:inline-flex;align-items:center;gap:10px;padding:8px 18px;border-radius:999px;font-size:22px;font-weight:600;background:var(--card);border:2px solid var(--ink);white-space:nowrap}
 .chip.mono{font-size:20px}
 .pill{display:inline-block;padding:4px 14px;border-radius:999px;font-size:20px;font-weight:600;white-space:nowrap}
 .p-old{background:#FFE6D6;color:#B4470C}.p-new{background:#E3E8FB;color:var(--line)}.p-bad{background:#FBE0DE;color:#B42318}
-.tbl{position:absolute;left:0;width:700px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 0 var(--paper2)}
+.tbl{position:absolute;left:0;width:700px;background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 2px 0 var(--paper2)}
 .tbl .th,.tbl .tr{display:grid;padding:14px 22px;gap:16px;align-items:center}
 .tbl .th{background:var(--ink);color:var(--paper);font-size:18px;font-weight:600}
 .tbl .tr{font-size:22px;border-top:2px solid var(--paper2)}
-.node{position:absolute;top:40px;min-height:96px;display:grid;place-items:center;border-radius:18px;padding:16px 14px;font-weight:600;font-size:22px;line-height:1.2;text-align:center;background:#fff;border:3px solid var(--ink)}
+.node{position:absolute;top:40px;min-height:96px;display:grid;place-items:center;border-radius:18px;padding:16px 14px;font-weight:600;font-size:22px;line-height:1.2;text-align:center;background:var(--card);border:3px solid var(--ink)}
 .node.first{background:var(--train);border-color:var(--train);color:#fff}
 .nnote{position:absolute;top:160px;font-size:18px;line-height:1.3;color:var(--mute);text-align:center}
 .frame{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:6px;background:var(--train)}
 .sse{position:absolute;left:0;width:700px;font-size:21px;line-height:34px;background:var(--code);color:var(--codeink);border-radius:16px;padding:18px 22px;white-space:pre}
-.qcard{position:absolute;left:1000px;top:-144px;width:680px;background:#fff;border-radius:22px;padding:34px 38px;box-shadow:0 2px 0 var(--paper2)}
+.qcard{position:absolute;left:1000px;top:-144px;width:680px;background:var(--card);border-radius:22px;padding:34px 38px;box-shadow:0 2px 0 var(--paper2)}
 .qcard .lab{font-size:20px;font-weight:600;color:var(--train);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
 .qcard .q{font-family:Archivo,sans-serif;font-weight:600;font-size:40px;line-height:1.2}
-.tour{position:absolute;left:760px;top:-144px;width:920px;background:#fff;border-radius:18px;padding:26px 30px;box-shadow:0 2px 0 var(--paper2)}
-.side{position:absolute;left:760px;top:-144px;width:920px;background:#fff;border-radius:22px;padding:34px 40px;box-shadow:0 2px 0 var(--paper2)}
+.tour{position:absolute;left:760px;top:-144px;width:920px;background:var(--card);border-radius:18px;padding:26px 30px;box-shadow:0 2px 0 var(--paper2)}
+.side{position:absolute;left:760px;top:-144px;width:920px;background:var(--card);border-radius:22px;padding:34px 40px;box-shadow:0 2px 0 var(--paper2)}
 .side .lab{font-size:20px;font-weight:600;color:var(--train);text-transform:uppercase;letter-spacing:.08em;margin-bottom:14px}
 .side .big{font-family:Archivo,sans-serif;font-weight:600;font-size:42px;line-height:1.22}
 .ring{position:absolute;right:36px;bottom:30px;width:64px;height:64px}
-.ans{margin-top:26px;display:inline-flex;gap:12px;align-items:center;padding:10px 20px;border-radius:14px;background:#DDF3EA;color:#0B6B4B;font-size:26px;font-weight:600}
+.ans{margin-top:26px;display:inline-flex;gap:12px;align-items:center;padding:10px 20px;border-radius:14px;background:var(--good);color:var(--goodink);font-size:26px;font-weight:600}
 .letter{width:40px;height:40px;border-radius:12px;border:3px solid var(--ink);flex:none;display:grid;place-items:center;font:800 20px Archivo,sans-serif}
-.cmp{position:absolute;top:0;width:340px;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 2px 0 var(--paper2)}
+.cmp{position:absolute;top:0;width:340px;border-radius:16px;overflow:hidden;background:var(--card);box-shadow:0 2px 0 var(--paper2)}
 .cmp .hd{padding:14px 20px;font-size:20px;font-weight:600}
 .cmp .cl{padding:0 20px;display:flex;align-items:center;font-size:21px;line-height:1.25;border-top:2px solid var(--paper2)}
 .chno{position:absolute;left:0;top:-10px;font-family:Archivo,sans-serif;font-weight:800;font-size:220px;line-height:1;color:var(--line);letter-spacing:-.04em}
 .tour .tr{display:grid;grid-template-columns:40px 330px 1fr;gap:12px;padding:9px 0;border-top:2px solid var(--paper);font-size:22px;align-items:baseline}
 .p-ok{background:#DDF3EA;color:#0B6B4B}
 .pill.ic{display:inline-flex;align-items:center;gap:8px}.pill.ic svg{width:18px;height:18px;flex:none}
-.vcard{position:absolute;left:0;top:0;width:700px;background:var(--code);color:var(--codeink);border-radius:18px;padding:22px 26px 12px;box-shadow:0 18px 40px rgba(22,24,29,.18)}
-.vcard .lab{font-size:16px;font-weight:600;color:var(--train);text-transform:uppercase;letter-spacing:.08em;line-height:1.3}
-.vcard .run{font-size:20px;line-height:1.3;color:#C9C3B6;margin:4px 0 12px;overflow-wrap:anywhere}
-.vrow{display:grid;grid-template-columns:220px 1fr;gap:20px;padding:11px 0;border-top:2px solid #272B33;align-items:baseline}
-.vrow .vl{font-size:20px;font-weight:600;line-height:1.3;color:#C9C3B6}
-.vrow .vv{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-size:19px;line-height:27px;overflow-wrap:anywhere;word-break:break-all}
-.vrow .vv s{display:block;color:#7D786E;text-decoration-thickness:2px;margin-bottom:3px}
-.vrow .vv b{font-weight:600;color:var(--train);background:var(--hl,transparent);box-shadow:-5px 0 0 var(--hl,transparent),5px 0 0 var(--hl,transparent);-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.vstack{position:absolute;left:0;top:0;width:700px;display:flex;flex-direction:column;gap:12px}
-.vstack .vr{position:relative;top:auto;height:64px;flex:none}
-.vrun{font-size:18px;line-height:1.3;color:var(--mute);overflow-wrap:anywhere}
-.vnames{margin-top:-12px;padding:12px 24px 14px 58px;border-radius:0 0 16px 16px;background:#FBE0DE;color:#B42318;font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-size:18px;line-height:27px;overflow-wrap:anywhere}
-.vbanner{margin-top:8px;border-radius:16px;padding:20px 28px;border-left:10px solid var(--train);background:#FFE6D6;color:#B4470C}
-.vbanner.bad{border-left-color:#DC4637;background:#FBE0DE;color:#B42318}
-.vbanner .big{font-family:Archivo,sans-serif;font-weight:800;font-size:38px;line-height:1.14;letter-spacing:-.01em}
+/* ---- the run looks (example, breaks): code on the left, what the run showed on the right ---- */
+.look-example{--paper:#0D0F14;--paper2:#252A35;--ink:#ECE8E1;--mute:#8E93A0;--card:#161A22;--code:#12151B;--good:#11382A;--goodink:#7EE2B0;--bad:#3D1B1B;--badink:#FF8A80}
+.look-breaks{--paper:#F5F5F0;--paper2:#E2E2DA;--ink:#121314;--mute:#686862;--line:#121314}
+.look-breaks #stage{background-image:linear-gradient(#E8E8E0 1px,transparent 1px),linear-gradient(90deg,#E8E8E0 1px,transparent 1px);background-size:40px 40px}
+.run-look #map,.run-look #labels,.run-look #rule{display:none}
+.run-look .title{top:184px;width:890px;font-size:54px}
+.run-look .code{left:120px;top:312px;width:890px}
+.run-look .code .file{font-size:19px}
+.run-look .code .ln{position:relative;font-size:19px;line-height:30px}
+.run-look .code .gap{font-size:19px;line-height:30px}
+.run-look .box{left:1066px;top:312px;width:700px;height:624px}
+.run-look .scene.nocard .title{width:700px}
+.run-look .scene.nocard .box{left:120px;top:440px;height:496px}
+.look-example .code{border:1px solid #262B36;box-shadow:none}
+.look-breaks .code{box-shadow:0 18px 40px rgba(18,19,20,.14)}
+/* a probe's line is a breakpoint: the run stopped there and printed */
+.code .ln.bp{background:rgba(255,184,0,.12);box-shadow:inset 4px 0 0 #FFB800}.code .ln.bp i{color:#FFB800}
+.code .ln.bp::before{content:"";position:absolute;left:-17px;top:9px;width:11px;height:11px;border-radius:50%;background:#F04438}
+/* a deleted line is struck through as it is cut */
+.run-look .code .ln.del .x{-webkit-box-decoration-break:clone;box-decoration-break:clone;background-image:linear-gradient(#F04438,#F04438);background-repeat:no-repeat;background-position:0 55%;background-size:calc(var(--k,0) * 100%) 3px}
+/* example: the call stack */
+#stack{position:absolute;left:120px;right:120px;top:94px;height:54px;display:none;align-items:center}
+.look-example #stack{display:flex}
+#stack .fr{display:flex;align-items:center;gap:10px;height:54px;padding:0 20px;border-radius:12px;border:1px solid var(--paper2);font-size:20px;font-weight:600;color:var(--mute);white-space:nowrap}
+#stack .fr i{width:10px;height:10px;border-radius:50%;border:2px solid currentColor;flex:none}
+#stack .fr.done{color:var(--ink);background:var(--card)}#stack .fr.done i{background:currentColor}
+#stack .fr.on{background:var(--train);border-color:var(--train);color:#14100C}#stack .fr.on i{background:#14100C;border-color:#14100C}
+#stack .sep{flex:1;min-width:14px;height:2px;background:var(--paper2);position:relative}
+#stack .sep b{position:absolute;left:0;top:0;height:2px;background:var(--train)}
+/* breaks: the scoreboard of guards */
+#board{position:absolute;left:120px;right:120px;top:92px;height:60px;display:none;gap:14px}
+.look-breaks #board{display:flex}
+.gd{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:0 16px 0 20px;border-radius:12px;border:2px dashed #BDBDB3;background:rgba(255,255,255,.75)}
+.gd .no{font:800 22px Archivo,sans-serif;color:var(--mute)}
+.gd .nm{font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.gd .st{margin-left:auto;flex:none;font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:6px;background:#E8E8E0;color:var(--mute)}
+.gd.now{border-style:solid;border-color:var(--ink)}.gd.now .st{background:var(--ink);color:#fff}
+.gd.caught{border:2px solid #12B76A;background:#ECFDF3}.gd.caught .st{background:#12B76A;color:#fff}
+.gd.free{border:2px solid #F79009;background:#FFFAEB}.gd.free .st{background:#F79009;color:#fff}
+/* values: a debugger's watch panel */
+.watch{position:absolute;left:0;top:0;width:700px;background:#0A0C10;color:#ECE8E1;border-radius:16px;border:1px solid #262B36;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.25)}
+.watch .wh{display:flex;align-items:center;gap:12px;padding:15px 24px;background:#151922;font-size:15px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#FFB800}
+.watch .wh b{width:10px;height:10px;border-radius:50%;background:#F04438;box-shadow:0 0 0 4px rgba(240,68,56,.25)}
+.watch .wr{padding:12px 24px 10px;font-size:19px;line-height:1.3;color:#8E93A0;overflow-wrap:anywhere}
+.watch .wv{padding:13px 24px 15px;border-top:1px solid #1E232D;background:rgba(255,107,26,var(--fl,0))}
+.watch .wl{display:flex;justify-content:space-between;gap:16px;font-size:16px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#8E93A0}
+.watch .wl i{font-style:normal;font-weight:500;letter-spacing:0;text-transform:none;color:#5E6472}
+.watch .val,.watch .old{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;overflow-wrap:anywhere}
+.watch .val{margin-top:5px;font-size:23px;line-height:33px;color:#F2EFE8;min-height:33px}
+.watch .val u{text-decoration:none;color:#7FA7FF}
+.watch .val.chg{color:#FF9B54}
+.watch .old{margin-top:5px;font-size:18px;line-height:26px;color:#6E7380;text-decoration:line-through;text-decoration-thickness:2px}
+/* verdict: the experiment's result */
+.lab{position:absolute;left:0;top:0;width:700px;display:flex;flex-direction:column;gap:14px}
+.lab .term{background:#0E1015;color:#E7E3DA;border-radius:14px;padding:14px 22px 16px;font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-size:18px;line-height:27px;overflow-wrap:anywhere;min-height:84px}
+.lab .term em{display:block;font:600 15px/1.4 "IBM Plex Sans",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8E93A0;margin-bottom:4px}
+.lab .term s{text-decoration:none;color:#12B76A}
+.lab .res{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.lab .rc{border-radius:14px;padding:14px 20px 16px;background:var(--card);border:2px solid var(--paper2)}
+.lab .rk{font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.lab .rn{margin-top:6px;font:800 36px/1.08 Archivo,sans-serif;color:#0E8F5B}
+.lab .rc.bad{border-color:#F4B4AE;background:#FEF3F2}.lab .rc.bad .rn{color:#D92D20}
+.lab .names{margin-top:-4px;font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-size:17px;line-height:25px;color:#B42318;background:#FEF3F2;border:2px solid #F4B4AE;border-radius:14px;padding:12px 18px;overflow-wrap:anywhere}
+.lab .stamp{align-self:flex-start;margin:10px 0 0 8px;padding:14px 26px 16px;border:5px solid currentColor;border-radius:14px;font:800 46px/1 Archivo,sans-serif;letter-spacing:.03em;text-transform:uppercase;background:rgba(255,255,255,.7)}
+.lab .stamp small{display:block;margin-top:8px;font:700 19px/1.3 "IBM Plex Sans",sans-serif;letter-spacing:0;text-transform:none;max-width:560px}
+.lab .stamp.caught{color:#0E8F5B}.lab .stamp.free{color:#DC6803}
 </style></head>
 <body><div id="stage">
   <div id="hdr"><span class="mono" id="hdrL"></span><span id="hdrR"></span></div>
   <svg id="map" viewBox="0 0 1920 320"></svg>
   <div id="labels"></div>
   <div id="rule"></div>
+  <div id="stack"></div>
+  <div id="board"></div>
   <div id="scenes"></div>
   <div id="cap"><span></span></div>
 </div>
@@ -145,7 +199,7 @@ function hi(raw, file) {
   return out + esc(raw.slice(last));
 }
 
-let SB, ST = [], SX = {}, scenes = [], cur = -1;
+let SB, LOOK = 'tour', ST = [], SX = {}, scenes = [], cur = -1;
 
 /* ---- the map ---- */
 function buildMap() {
@@ -185,6 +239,31 @@ function renderMap(i, lt, t) {
   }
 }
 
+/* ---- the run looks' frames ---- */
+// example: the call stack, one frame per stop, filled up to where the run is now.
+function buildStack() {
+  document.getElementById('stack').innerHTML = ST.map((s, n) => (n ? '<div class="sep"><b></b></div>' : '') + '<div class="fr"><i></i>' + esc(s.label) + '</div>').join('');
+}
+function renderStack(i, lt) {
+  const ti = stopOf(i), pi = i > 0 ? stopOf(i - 1) : ti, last = i === scenes.length - 1;
+  document.querySelectorAll('#stack .fr').forEach((e, n) => { e.className = 'fr' + (last || n < ti ? ' done' : n === ti && i > 0 ? ' on' : ''); });
+  document.querySelectorAll('#stack .sep b').forEach((e, n) => { const fill = last || n < Math.min(pi, ti) ? 1 : n < ti ? eio(seg(lt, 0.1 + (n - pi) * 0.25, 0.6 + (n - pi) * 0.25)) : 0; e.style.width = (fill * 100).toFixed(1) + '%'; });
+}
+// breaks: one slot per verdict scene; a slot shows its result once that scene's verdict is spoken.
+function buildBoard() {
+  const vs = scenes.filter(x => x.visual && x.visual.kind === 'verdict');
+  document.getElementById('board').innerHTML = vs.map((x, n) => '<div class="gd"><span class="no">' + String(n + 1).padStart(2, '0') + '</span><span class="nm">' + esc(x.visual.guard || x.title) + '</span><span class="st"></span></div>').join('');
+  return vs;
+}
+let GUARDS = [];
+function renderBoard(i, f) {
+  document.querySelectorAll('#board .gd').forEach((e, n) => {
+    const x = GUARDS[n], j = scenes.indexOf(x), res = x.visual.fails ? 'caught' : 'free';
+    const st = j < i || (j === i && f >= x.verdictAt + 0.04) ? res : j === i ? 'now' : '';
+    e.className = 'gd' + (st ? ' ' + st : ''); e.querySelector('.st').textContent = {'': 'Not run', now: 'Running', caught: 'Caught', free: 'Unnoticed'}[st];
+  });
+}
+
 /* ---- code card ---- */
 // Pull request excerpts carry a tag (#643, before, unchanged) and mark the lines the change added or removed.
 // The folder after the file name, shortened in the middle when it would run off the card (Android and iOS paths are
@@ -211,7 +290,7 @@ function codeCard(sc) {
   const parts = sc.excerpt.map((ex, n) => {
     const same = n > 0 && sc.excerpt[n - 1].file === ex.file && sc.excerpt[n - 1].tag === ex.tag;
     const head = same ? '<div class="gap">⋮</div>' : (n > 0 ? fileHead(ex, ' style="margin-top:16px"') : '');
-    return head + ex.lines.map((l, k) => '<div class="ln' + (ex.marks && ex.marks[k] && !ex.created ? ' ' + ex.kind : '') + '"><i>' + (ex.start + k) + '</i><span' + hang(l) + '>' + hi(l, ex.file) + '</span></div>').join('');
+    return head + ex.lines.map((l, k) => '<div class="ln' + (ex.marks && ex.marks[k] && !ex.created ? ' ' + ex.kind : '') + (ex.bp && ex.bp[k] ? ' bp' : '') + '"><i>' + (ex.start + k) + '</i><span' + hang(l) + '>' + (ex.kind === 'del' && ex.marks && ex.marks[k] ? l.match(/^\s*/)[0] + '<span class="x">' + hi(l.trimStart(), ex.file) + '</span>' : hi(l, ex.file)) + '</span></div>').join('');
   }).join('');
   // Line numbers past 999 need a wider gutter, or they wrap.
   const digits = String(Math.max(...sc.excerpt.map(e => e.start + e.lines.length - 1))).length;
@@ -248,7 +327,7 @@ V.summary = (box, v, sc) => {
   const tour = all.slice(0, 8);
   if (all.length > 8) tour.push(['', 'and more, ' + seen.size + ' files in all']);
   box.insertAdjacentHTML('beforeend', '<div class="tour"><div class="disp" style="font-size:30px;margin-bottom:12px">Files on this tour</div>' +
-    tour.map((r, n) => '<div class="tr"><span style="color:' + LINE + ';font-weight:600">' + (r[0] ? n + 1 : '') + '</span><span style="font-weight:600">' + esc(r[0]) + '</span><span class="mono" style="font-size:20px;color:#7C766C">' + esc(r[1]) + '</span></div>').join('') + '</div>');
+    tour.map((r, n) => '<div class="tr"><span style="color:' + LINE + ';font-weight:600">' + (r[0] ? n + 1 : '') + '</span><span style="font-weight:600">' + esc(r[0]) + '</span><span class="mono" style="font-size:20px;color:var(--mute)">' + esc(r[1]) + '</span></div>').join('') + '</div>');
   const tb = box.querySelector('.tour'), trs = [...tb.querySelectorAll('.tr')];
   return (lt, f) => { draw(lt, f); show(tb, eo(seg(lt, 0.3, 1))); trs.forEach((r, n) => show(r, eo(seg(lt, 0.6 + n * 0.12, 0.9 + n * 0.12)), 10)); };
 };
@@ -276,7 +355,7 @@ V.flow = (box, v, sc) => {
   const items = v.items || [], n = items.length, gap = 70, w = (700 - gap * (n - 1)) / n, cy = 88;
   const xs = items.map((_, k) => k * (w + gap));
   let html = '<svg style="position:absolute;left:0;top:0;width:700px;height:420px;overflow:visible" viewBox="0 0 700 420">' +
-    items.slice(1).map((_, k) => '<path class="v-ln" d="M' + (xs[k] + w) + ' ' + cy + ' H' + xs[k + 1] + '" stroke="#16181D" stroke-width="4" stroke-dasharray="10 10"/>').join('') + '</svg>';
+    items.slice(1).map((_, k) => '<path class="v-ln" d="M' + (xs[k] + w) + ' ' + cy + ' H' + xs[k + 1] + '" style="stroke:var(--ink)" stroke-width="4" stroke-dasharray="10 10"/>').join('') + '</svg>';
   html += '<div class="v-q">' + Array.from({length: 7}, () => '<div class="frame"></div>').join('') + '</div>';
   html += items.map((it, k) => '<div class="node v-n' + (k === 0 ? ' first' : '') + '" style="left:' + xs[k] + 'px;width:' + w + 'px">' + esc(it.label) + '</div>' +
     '<div class="nnote v-nn" style="left:' + (xs[k] - gap / 2 + 4) + 'px;width:' + (w + gap - 8) + 'px">' + esc(it.note || '') + '</div>').join('');
@@ -301,7 +380,7 @@ V.status = (box, v, sc) => {
   const items = v.items || [];
   box.innerHTML = '<div class="row v-s" style="top:0;height:96px"><div class="tx"><span class="k">' + esc(v.subject || '') + '</span></div><span style="flex:1"></span>' +
     '<span class="pill ' + pillClass(v.from || '') + ' v-p1">' + esc(v.from || '') + '</span><span class="pill ' + (pillClass(v.to || '') === 'p-old' ? 'p-new' : pillClass(v.to || '')) + ' v-p2" style="position:absolute;right:24px">' + esc(v.to || '') + '</span></div>' +
-    items.map((it, k) => '<div class="row v-row" style="top:' + (112 + k * 106) + 'px;height:94px"><span class="tick" style="background:#16181D"></span><div class="tx"><span class="k" style="font-size:25px">' + esc(it.label) + '</span>' + (it.note ? '<span class="v">' + esc(it.note) + '</span>' : '') + '</div></div>').join('') +
+    items.map((it, k) => '<div class="row v-row" style="top:' + (112 + k * 106) + 'px;height:94px"><span class="tick" style="background:var(--ink)"></span><div class="tx"><span class="k" style="font-size:25px">' + esc(it.label) + '</span>' + (it.note ? '<span class="v">' + esc(it.note) + '</span>' : '') + '</div></div>').join('') +
     (v.chip ? chipHtml(v.chip, 112 + items.length * 106 + 8) : '');
   const s = box.querySelector('.v-s'), p1 = box.querySelector('.v-p1'), p2 = box.querySelector('.v-p2'), rs = [...box.querySelectorAll('.v-row')], chip = box.querySelector('.v-chip');
   const ch = cueAt(sc, v.changeCue, 0.25), at = items.map((it, k) => cueAt(sc, it.cue, spread(items.length, k, 0.4))), cc = cueAt(sc, v.chipCue, 0.85);
@@ -316,15 +395,15 @@ V.stream = (box, v, sc) => {
   const la = cueAt(sc, v.linesCue, items.length ? 0.6 : 0.15), at = items.map((it, k) => cueAt(sc, it.cue, spread(items.length, k, 0.15, Math.max(0.2, la - 0.1))));
   const step = Math.min(0.06, (0.95 - la) / Math.max(1, fs.length));
   return (lt, f) => {
-    ts.forEach((t, k) => { show(t, eo(seg(f, at[k], at[k] + 0.06)), 12); const lit = f > at[k] && f < la; t.style.background = lit ? TRAIN : '#fff'; t.style.color = lit ? '#fff' : '#16181D'; t.style.borderColor = lit ? TRAIN : '#16181D'; });
+    ts.forEach((t, k) => { show(t, eo(seg(f, at[k], at[k] + 0.06)), 12); const lit = f > at[k] && f < la; t.style.background = lit ? TRAIN : 'var(--card)'; t.style.color = lit ? '#fff' : 'var(--ink)'; t.style.borderColor = lit ? TRAIN : 'var(--ink)'; });
     show(b, eo(seg(f, la - 0.04, la + 0.03))); fs.forEach((l, k) => show(l, eo(seg(f, la + k * step, la + k * step + 0.04)), 10));
   };
 };
 
 V.compare = (box, v, sc) => {
   const rows = v.rows || [], n = rows.length, rh = Math.min(92, (420 - 58) / Math.max(1, n));
-  const card = (side, k) => '<div class="cmp v-c' + k + '" style="left:' + (k * 360) + 'px"><div class="hd" style="' + (k ? 'background:#2445D6;color:#fff' : 'background:#EAE3D7;color:#7C766C') + '">' + esc((v.columns || [])[k] || '') + '</div>' +
-    rows.map(r => '<div class="cl v-r' + k + '" style="height:' + rh + 'px' + (k ? '' : ';color:#7C766C') + '">' + esc(r[k] || '') + '</div>').join('') + '</div>';
+  const card = (side, k) => '<div class="cmp v-c' + k + '" style="left:' + (k * 360) + 'px"><div class="hd" style="' + (k ? 'background:var(--line);color:#fff' : 'background:var(--paper2);color:var(--mute)') + '">' + esc((v.columns || [])[k] || '') + '</div>' +
+    rows.map(r => '<div class="cl v-r' + k + '" style="height:' + rh + 'px' + (k ? '' : ';color:var(--mute)') + '">' + esc(r[k] || '') + '</div>').join('') + '</div>';
   box.innerHTML = card(0, 0) + card(1, 1);
   const c0 = box.querySelector('.v-c0'), c1 = box.querySelector('.v-c1'), r0 = [...box.querySelectorAll('.v-r0')], r1 = [...box.querySelectorAll('.v-r1')];
   const at = rows.map((_, k) => cueAt(sc, (v.rowCues || [])[k], spread(n, k, 0.15)));
@@ -343,41 +422,51 @@ V.question = (box, v, sc) => {
   return (lt, f) => {
     show(card, eo(seg(lt, 0.2, 0.8)), 30);
     const rev = seg(f, ra, ra + 0.03), wait = seg(f, se, ra);
-    os.forEach((o, k) => { show(o, eo(seg(f, at[k], at[k] + 0.06))); if (rev > 0) { o.style.opacity = k === good ? 1 : 1 - 0.55 * rev; o.style.background = k === good ? 'rgb(' + Math.round(lerp(255, 221, rev)) + ',' + Math.round(lerp(255, 243, rev)) + ',' + Math.round(lerp(255, 234, rev)) + ')' : '#fff'; } else o.style.background = '#fff'; });
+    os.forEach((o, k) => { show(o, eo(seg(f, at[k], at[k] + 0.06))); if (rev > 0) { o.style.opacity = k === good ? 1 : 1 - 0.55 * rev; o.style.background = k === good && rev > 0.5 ? 'var(--good)' : 'var(--card)'; } else o.style.background = 'var(--card)'; });
     if (think) { think.style.opacity = eo(seg(f, 0.1, 0.3)) * (1 - rev); think.style.transform = 'scale(' + (1 + 0.04 * Math.sin(lt * 4) * (wait > 0 && wait < 1 ? 1 : 0)).toFixed(3) + ')'; }
     ring.style.opacity = f >= se && rev === 0 ? 1 : 0; arc.setAttribute('stroke-dashoffset', (C * wait).toFixed(1));
     if (ans) show(ans, eo(rev), 12);
   };
 };
+// What a probe printed, as a debugger's watch panel: each printed line types in as the voice names it. An item has
+// `was` only when an earlier scene showed the same probe of the same run printing something else (prepare decides).
+const typed = (el, text, p) => { const n = Math.round(text.length * p), m = /^([\w.$-]+)=/.exec(text), k = m ? m[0].length : 0, t = text.slice(0, n); el.innerHTML = '<u>' + esc(t.slice(0, k)) + '</u>' + esc(t.slice(k)); };
 V.values = (box, v, sc) => {
   const items = v.items || [], n = items.length;
-  // prepare() gives an item `was` when the same run printed something else for it in an earlier scene.
-  box.innerHTML = '<div class="vcard v-card"><div class="lab">Printed by a real run</div><div class="run v-run">' + esc(v.run || '') + '</div>' +
-    items.map(it => { const old = it.was, ch = old != null;
-      return '<div class="vrow v-row"><span class="vl">' + esc(it.label) + '</span><span class="vv">' + (ch ? '<s>' + esc(old) + '</s> <b>' + esc(it.value) + '</b>' : esc(it.value)) + '</span></div>'; }).join('') + '</div>';
-  const card = box.querySelector('.v-card'), rs = [...box.querySelectorAll('.v-row')], hl = [...box.querySelectorAll('.vv b')];
+  box.innerHTML = '<div class="watch v-card"><div class="wh"><b></b>Paused in a real run</div><div class="wr">' + esc(v.run || '') + '</div>' +
+    items.map(it => '<div class="wv v-row"><div class="wl"><span>' + esc(it.label) + '</span><i>print ' + it.hit + (it.of > 1 ? ' of ' + it.of : '') + '</i></div>' +
+      (it.was != null ? '<div class="old">' + esc(it.was) + '</div>' : '') + '<div class="val' + (it.was != null ? ' chg' : '') + '"></div></div>').join('') + '</div>';
+  const card = box.querySelector('.v-card'), rs = [...box.querySelectorAll('.v-row')], vals = rs.map(r => r.querySelector('.val'));
   const at = items.map((it, k) => cueAt(sc, it.cue, spread(n, k, 0.15, 0.75)));
-  return (lt, f) => { show(card, eo(seg(lt, 0.2, 0.8)), 30); rs.forEach((r, k) => show(r, eo(seg(f, at[k], at[k] + 0.08)), 10)); hl.forEach(b => { const k = rs.indexOf(b.closest('.v-row')); b.style.setProperty('--hl', 'rgba(255,107,26,' + (0.18 * eo(seg(f, at[k] + 0.04, at[k] + 0.12))).toFixed(3) + ')'); }); };
+  return (lt, f) => {
+    show(card, eo(seg(lt, 0.2, 0.8)), 30);
+    rs.forEach((r, k) => { show(r, eo(seg(f, at[k], at[k] + 0.05)), 8); typed(vals[k], items[k].value || '', seg(f, at[k], at[k] + 0.05));
+      r.style.setProperty('--fl', items[k].was != null ? (0.16 * Math.sin(Math.PI * seg(f, at[k] + 0.06, at[k] + 0.16))).toFixed(3) : 0); });
+  };
 };
+// What deleting lines did, as an experiment: the command typed out, the tests as committed and without the lines,
+// the tests that failed only without them, then a stamp. The deleted lines are struck in the code as it opens.
+const counts = (t) => String(t || '').split(/,\s*/).map((c) => '<div>' + esc(c) + '</div>').join('');
 V.verdict = (box, v, sc) => {
-  const fails = !!v.fails, failing = v.failing || [];
-  const ok = '<svg viewBox="0 0 18 18"><path d="M3 9.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const no = '<svg viewBox="0 0 18 18"><path d="M4 4l10 10M14 4L4 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
-  const row = (top, label, pill) => '<div class="row" style="top:' + top + 'px;height:64px"><span class="k" style="font-size:26px">' + label + '</span><span style="flex:1"></span>' + pill + '</div>';
-  // The failing tests hang under "Lines deleted" and appear with it, when the narration says what failed; the banner follows.
-  box.innerHTML = '<div class="vstack"><div class="vrun v-run">' + esc(v.run || '') + '</div>' +
-    row(0, 'As committed', '<span class="pill ic p-ok">' + ok + esc(v.before || '') + '</span>').replace('class="row"', 'class="row vr v-b"') +
-    row(0, 'Lines deleted', '<span class="pill ic ' + (fails ? 'p-bad' : 'p-ok') + '">' + (fails ? no : ok) + esc(v.after || '') + '</span>').replace('class="row"', 'class="row vr v-a"') +
-    (failing.length ? '<div class="vnames v-n">' + failing.map(x => '<div>' + esc(x) + '</div>').join('') + '</div>' : '') +
-    '<div class="vbanner v-v' + (fails ? ' bad' : '') + '"><div class="big">' + esc(v.verdict || '') + '</div></div></div>';
-  const run = box.querySelector('.v-run'), b = box.querySelector('.v-b'), a = box.querySelector('.v-a'), vd = box.querySelector('.v-v'), nm = box.querySelector('.v-n');
+  const fails = !!v.fails, failing = v.failing || [], cmd = v.cmd || '';
+  box.innerHTML = '<div class="lab"><div class="term v-t"><em>' + esc(v.run || '') + '</em><s>$</s> <span class="v-cmd"></span></div>' +
+    '<div class="res"><div class="rc v-b"><div class="rk">As committed</div><div class="rn">' + counts(v.before) + '</div></div>' +
+    '<div class="rc v-a' + (fails ? ' bad' : '') + '"><div class="rk">Lines deleted</div><div class="rn">' + counts(v.after) + '</div></div></div>' +
+    (failing.length ? '<div class="names v-n">' + failing.map(x => '<div>' + esc(x) + '</div>').join('') + '</div>' : '') +
+    '<div class="stamp v-v ' + (fails ? 'caught' : 'free') + '">' + (fails ? 'Caught' : 'Unnoticed') + '<small>' + esc(v.verdict || '') + '</small></div></div>';
+  const t = box.querySelector('.v-t'), c = box.querySelector('.v-cmd'), b = box.querySelector('.v-b'), a = box.querySelector('.v-a'), nm = box.querySelector('.v-n'), vd = box.querySelector('.v-v');
   const cb = cueAt(sc, v.beforeCue, spread(3, 0)), ca = cueAt(sc, v.afterCue, spread(3, 1)), cv = cueAt(sc, v.verdictCue, spread(3, 2));
-  return (lt, f) => { show(run, eo(seg(f, 0, 0.06)), 10); show(b, eo(seg(f, cb, cb + 0.08))); show(a, eo(seg(f, ca, ca + 0.08))); if (nm) show(nm, eo(seg(f, ca + 0.03, ca + 0.11)), 10); show(vd, eo(seg(f, cv, cv + 0.08)), 30); };
+  sc.verdictAt = cv;
+  return (lt, f) => {
+    show(t, eo(seg(lt, 0.3, 0.8)), 10); c.textContent = cmd.slice(0, Math.round(cmd.length * seg(lt, 0.6, 1.8)));
+    show(b, eo(seg(f, cb, cb + 0.08))); show(a, eo(seg(f, ca, ca + 0.08))); if (nm) show(nm, eo(seg(f, ca + 0.03, ca + 0.11)), 10);
+    const p = seg(f, cv, cv + 0.06); vd.style.opacity = eo(p); vd.style.transform = 'rotate(-3deg) scale(' + lerp(1.5, 1, eob(p)).toFixed(3) + ')';
+  };
 };
 V.chapter = (box, v, sc) => {
   const items = v.items || [];
   box.innerHTML = '<div class="chno v-no">' + String(sc.chapterNo || 1).padStart(2, '0') + '</div>' +
-    '<div class="side v-card"><div class="lab">In this chapter</div>' + items.map((it, k) => '<div class="v-i" style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-top:' + (k ? '2px solid #F3EEE6' : '0') + '"><span style="font:800 26px Archivo,sans-serif;color:#2445D6">' + (k + 1) + '</span><span style="font-size:30px;font-weight:600">' + esc(it.label) + '</span></div>').join('') + '</div>';
+    '<div class="side v-card"><div class="lab">In this chapter</div>' + items.map((it, k) => '<div class="v-i" style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-top:' + (k ? '2px solid var(--paper)' : '0') + '"><span style="font:800 26px Archivo,sans-serif;color:var(--line)">' + (k + 1) + '</span><span style="font-size:30px;font-weight:600">' + esc(it.label) + '</span></div>').join('') + '</div>';
   const no = box.querySelector('.v-no'), card = box.querySelector('.v-card'), is = [...box.querySelectorAll('.v-i')];
   return (lt, f) => { show(no, eo(seg(lt, 0.1, 0.7)), 40); show(card, eo(seg(lt, 0.3, 0.9)), 30); is.forEach((e, k) => show(e, eo(seg(lt, 0.6 + k * 0.25, 1.0 + k * 0.25)), 10)); };
 };
@@ -385,6 +474,8 @@ V.chapter = (box, v, sc) => {
 /* ---- init + render ---- */
 window.init = (data) => {
   SB = data; cur = -1;
+  LOOK = SB.look || 'tour';
+  document.body.className = LOOK === 'tour' ? '' : 'run-look look-' + LOOK;
   document.getElementById('hdrL').textContent = SB.repo + ' · ' + (SB.label || (SB.prs ? 'pull request' + (SB.prs.length > 1 ? 's ' : ' ') + SB.prs.map(p => '#' + p.number).join(' → ') : (SB.commit.startsWith(SB.ref) ? SB.commit.slice(0, 8) : SB.ref + ' @ ' + SB.commit.slice(0, 8))));
   document.getElementById('hdrR').textContent = SB.title;
   buildMap();
@@ -397,7 +488,7 @@ window.init = (data) => {
     const ti = el.querySelector('.title');
     ti.textContent = o.title;
     if (n === 0) { ti.style.fontSize = '84px'; ti.style.width = '940px'; ti.textContent = SB.title; }
-    const card = codeCard(o); if (card) el.appendChild(card);
+    const card = codeCard(o); if (card) el.appendChild(card); else el.classList.add('nocard');
     host.appendChild(el);
     const kind = (o.visual && o.visual.kind) || 'checklist';
     const draw = (V[kind] || (() => () => {}))(el.querySelector('.box'), o.visual || {}, o);
@@ -406,13 +497,17 @@ window.init = (data) => {
     // Captions: sentences of `say` across the spoken part, a gap while the viewer thinks, then the reveal.
     const split = (text, a, b) => { const ss = text.match(/[^.!?]+[.!?]+["')]*|[^.!?]+$/g) || [text]; let acc = 0; return ss.map(s => { const c = {text: s.trim(), from: a + (b - a) * acc / text.length}; acc += s.length; return c; }); };
     const cues = o.reveal ? [...split(o.say, 0, o.sayEnd), {text: '', from: o.sayEnd}, ...split(o.reveal, o.revealAt, 1)] : split(o.say, 0, 1);
-    Object.assign(o, {el, card, draw, cues, aside: el.querySelector('.v-aside'), lines: card ? [...card.querySelectorAll('.ln')] : []});
+    Object.assign(o, {el, card, draw, cues, aside: el.querySelector('.v-aside'), lines: card ? [...card.querySelectorAll('.ln')] : [], cut: card ? [...card.querySelectorAll('.ln.del')] : []});
   });
+  if (LOOK === 'example') buildStack();
+  if (LOOK === 'breaks') GUARDS = buildBoard();
   // Titles get at most two lines: shrink the font until they fit. Measured once, with the real fonts loaded.
   scenes.forEach((o) => { o.el.style.display = 'block'; fitTitle(o.el.querySelector('.title')); o.el.style.display = 'none'; });
   cur = -1;
   return at;
 };
+// How many characters of code fit on one line of this card, measured with its own font.
+const perLine = (card) => { const ln = card.querySelector('.ln > span'); if (!ln) return 0; const c = document.createElement('span'); c.textContent = 'x'.repeat(40); ln.appendChild(c); const w = c.getBoundingClientRect().width / 40; c.remove(); return Math.floor(ln.clientWidth / w); };
 const titleLines = (ti) => Math.round(ti.offsetHeight / parseFloat(getComputedStyle(ti).lineHeight));
 function fitTitle(ti) {
   let fs = parseFloat(getComputedStyle(ti).fontSize);
@@ -430,9 +525,12 @@ window.renderAt = (t) => {
     document.getElementById('hdrR').textContent = ch && i < scenes.length - 1 ? 'Chapter ' + ch.chapterNo + ' · ' + ch.title : SB.title;
   }
   const f = clamp((lt - sc.lead) / sc.audio);
-  renderMap(i, lt, t);
+  if (LOOK === 'example') renderStack(i, lt); else if (LOOK === 'breaks') renderBoard(i, f); else renderMap(i, lt, t);
   show(sc.el.querySelector('.title'), eo(seg(lt, 0.05, 0.6)), 30);
-  if (sc.card) { show(sc.card, eo(seg(lt, 0.3, 0.9)), 40); sc.lines.forEach((l, n) => { l.style.opacity = 0.25 + 0.75 * eo(seg(lt, 0.6 + n * 0.07, 0.9 + n * 0.07)); }); }
+  if (sc.card) {
+    show(sc.card, eo(seg(lt, 0.3, 0.9)), 40); sc.lines.forEach((l, n) => { l.style.opacity = 0.25 + 0.75 * eo(seg(lt, 0.6 + n * 0.07, 0.9 + n * 0.07)); });
+    sc.cut.forEach((l, n) => l.style.setProperty('--k', eio(seg(lt, 1.1 + n * 0.12, 1.6 + n * 0.12)).toFixed(3)));
+  }
   if (sc.aside) show(sc.aside, eo(seg(lt, 0.3, 0.9)), 40);
   sc.draw(lt, f);
   const cap = document.querySelector('#cap span');
@@ -449,23 +547,26 @@ window.check = () => {
     sc.el.querySelectorAll('.box [style*="translateY"]').forEach(e => { const m = /translateY\(([\d.]+)px\)/.exec(e.style.transform); if (m && +m[1] > 0.5) out.push(id + ': "' + e.textContent.trim().slice(0, 40) + '" is still appearing when the voice stops; move its cue earlier in the say'); });
     window.renderAt(sc.start + sc.dur - 0.01);
     const tEl = sc.el.querySelector('.title'), ti = r(tEl);
-    if (titleLines(tEl) > 2 || ti.bottom > (i === 0 ? 552 : 492)) out.push(id + ': title wraps to more than two lines; shorten it');
+    if (titleLines(tEl) > 2) out.push(id + ': title wraps to more than two lines; shorten it');
     // Nothing may sit on top of the title, whatever its size.
     const hit = [...sc.el.querySelectorAll('.box *, .code')].find((e) => { const b = r(e); return b.width && b.height && getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > 0.05 && b.top < ti.bottom - 2 && b.bottom > ti.top && b.left < ti.right && b.right > ti.left; });
     if (hit) out.push(id + ': the title overlaps "' + hit.textContent.trim().slice(0, 30) + '"; shorten the title');
-    if (sc.card) {
-      const c = r(sc.card);
-      if (c.bottom > 948) out.push(id + ': code card is ' + Math.round(c.height) + 'px tall (max ' + Math.round(948 - c.top) + '); show fewer or shorter lines (' + sc.lines.length + ' lines, long lines wrap after ~74 characters)');
-    }
-    let right = 0, bottom = 0;
-    sc.el.querySelectorAll('.box *').forEach(e => { if (e.closest('.tour,.qcard,.side') && !e.matches('.tour,.qcard,.side')) return; if (e.matches('.side')) { const sb2 = r(e); if (sb2.bottom > 936) out.push(id + ': the right-hand card is too tall; shorten its text'); return; } const b = r(e); if (!b.width) return; right = Math.max(right, b.right); bottom = Math.max(bottom, b.bottom); });
-    if (bottom > 936) out.push(id + ': the ' + (sc.visual && sc.visual.kind) + ' visual is too tall (' + Math.round(bottom - 500) + 'px, max 436); use fewer or shorter items');
-    if (sc.card && right > 862) out.push(id + ': the ' + (sc.visual && sc.visual.kind) + ' visual is too wide and runs under the code; shorten its labels');
-    sc.el.querySelectorAll('.chip,.pill,.sse').forEach(e => { if (e.scrollWidth > e.clientWidth + 1 || r(e).right > (sc.card ? 862 : 1800)) out.push(id + ': "' + e.textContent.slice(0, 40) + '" is too long for one line'); });
+    // Whatever the look, everything stays above the captions and inside the margins, and nothing runs under the code.
+    const c = sc.card && r(sc.card), kind = sc.visual && sc.visual.kind;
+    const underCode = (b) => c && b.left < c.right + 16 && b.right > c.left - 16 && b.top < c.bottom + 16 && b.bottom > c.top - 16;
+    if (c && c.bottom > 948) out.push(id + ': code card is ' + Math.round(c.height) + 'px tall (max ' + Math.round(948 - c.top) + '); show fewer or shorter lines (' + sc.lines.length + ' lines, long lines wrap after ~' + perLine(sc.card) + ' characters)');
+    let tall = false, wide = false, under = false;
+    sc.el.querySelectorAll('.box *').forEach(e => {
+      if (e.closest('.tour,.qcard,.side') && !e.matches('.tour,.qcard,.side')) return;
+      const b = r(e); if (!b.width) return;
+      if (e.matches('.side')) { if (b.bottom > 936) out.push(id + ': the right-hand card is too tall; shorten its text'); if (underCode(b)) out.push(id + ': the code card covers the ' + kind + ' card; this kind of scene shows no code'); return; }
+      tall ||= b.bottom > 936; wide ||= b.right > 1800; under ||= underCode(b);
+    });
+    if (tall) out.push(id + ': the ' + kind + ' visual is too tall; use fewer or shorter items');
+    if (wide || under) out.push(id + ': the ' + kind + ' visual is too wide and runs under the code; shorten its labels');
+    sc.el.querySelectorAll('.chip,.pill,.sse').forEach(e => { if (e.scrollWidth > e.clientWidth + 1 || r(e).right > 1800 || underCode(r(e))) out.push(id + ': "' + e.textContent.slice(0, 40) + '" is too long for one line'); });
     // Text that spills out of its own box: a long word in a narrow flow node, a note too long for its row.
-    sc.el.querySelectorAll('.node,.row,.cl,.tbl .tr > span,.side,.vcard,.vrow,.vbanner').forEach(e => { if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(id + ': "' + e.textContent.trim().slice(0, 40) + '" does not fit its box; use shorter words or fewer of them'); });
-    // A card on the right shares its place with the code card; both must never be on screen together.
-    if (sc.card) sc.el.querySelectorAll('.side').forEach(e => { const a = r(e), c = r(sc.card); if (a.width && a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top) out.push(id + ': the code card covers the ' + (sc.visual && sc.visual.kind) + ' card; this kind of scene shows no code'); });
+    sc.el.querySelectorAll('.node,.row,.cl,.tbl .tr > span,.side,.watch,.wv,.rc,.names,.stamp').forEach(e => { if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(id + ': "' + e.textContent.trim().slice(0, 40) + '" does not fit its box; use shorter words or fewer of them'); });
     sc.cues.forEach(c => { if (c.text.length > 170) out.push(id + ': caption sentence is ' + c.text.length + ' characters (max 170); split it'); });
   });
   cur = -1;

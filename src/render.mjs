@@ -42,7 +42,7 @@ export async function stills(data, dir, times) {
   const { browser, page, total } = await openPlayer(data);
   try {
     fs.mkdirSync(dir, { recursive: true });
-    const ts = times || (() => { let s = 0; return data.scenes.map((sc) => { const t = s + sc.dur * 0.85; s += sc.dur; return t; }); })();
+    const ts = times || (() => { let s = 0; return data.scenes.map((sc) => { const t = s + sc.dur - 0.05; s += sc.dur; return t; }); })();
     for (const t of ts) {
       await page.evaluate((x) => window.renderAt(x), t);
       await page.screenshot({ path: path.join(dir, `t${t.toFixed(1).padStart(6, '0')}.png`) });

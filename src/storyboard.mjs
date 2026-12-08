@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { words, fixIds, displayVisual } from './text.mjs';
+import { STYLES } from './learning.mjs';
 
 export const THINK = 4; // seconds of silence between a question and its reveal
 const git = (repo, ...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -83,6 +84,9 @@ export function loadRuns(dir) {
   return runs;
 }
 const squash = (t) => String(t).replace(/\s+/g, ' ').trim();
+const sameFile = (a, b) => a === b || a.endsWith('/' + b) || b.endsWith('/' + a);
+// The text a values item shows: what probe `probe` printed the `hit`-th time in its run, read from the log.
+const printed = (r, it) => r.hits.filter((h) => h.probe === it.probe)[it.hit - 1]?.value;
 
 // A scene that shows evidence must show what its run really did: every value printed, every test result as it was.
 function checkEvidence(sc, at, runs, err) {
@@ -92,12 +96,9 @@ function checkEvidence(sc, at, runs, err) {
   if (!v.trace) { err.push(`${at}: a ${v.kind} scene needs \`trace\`, the id of the learn-code trace run it shows`); return; }
   if (!r) { err.push(`${at}: no run "${v.trace}" was logged; run learn-code trace and cite the id it prints (${Object.keys(runs).join(', ') || 'none so far'})`); return; }
   if (v.kind === 'values') {
-    const printed = r.hits.map((h) => squash(h.value));
     if ((v.items || []).length < 2) err.push(`${at}: values visual needs 2 to 4 items`);
-    for (const it of v.items || []) {
-      if (!it.value) err.push(`${at}: values item "${it.label}" has no value`);
-      else if (!printed.some((p) => p.includes(squash(it.value)))) err.push(`${at}: "${it.value}" is not something run ${r.id} printed (it printed: ${printed.slice(0, 4).map((p) => JSON.stringify(p.slice(0, 80))).join(', ') || 'nothing'})`);
-    }
+    const counts = r.ops.filter((o) => o.kind === 'probe').map((_, n) => `probe ${n + 1} printed ${r.hits.filter((h) => h.probe === n + 1).length} times`).join(', ') || 'it had no probes';
+    for (const it of v.items || []) if (!printed(r, it)) err.push(`${at}: values item "${it.label}" cites probe ${it.probe} #${it.hit}, which run ${r.id} never printed (${counts})`);
     if (cuts.length) err.push(`${at}: only a verdict scene can show lines as cut`);
     return;
   }
@@ -112,7 +113,7 @@ function checkEvidence(sc, at, runs, err) {
   for (const t of v.failing || []) if (!newly.some((n) => n.includes(t) || t.includes(n)) && !r.result.tail.includes(t) && !(r.result.failLines || []).some((l) => l.includes(t))) err.push(`${at}: "${t}" is not a test that failed in run ${r.id} (${newly.slice(0, 3).join(', ') || 'none failed only with the change'})`);
   // A count is held to the output with its word ("2 failed"), so a number that appears elsewhere does not pass.
   for (const [k, x] of [['before', r.before], ['after', r.result]]) for (const c of String(v[k] || '').match(/\d+\s+\w+/g) || []) if (!squash(x.tail).toLowerCase().includes(squash(c).toLowerCase())) err.push(`${at}: ${k} says "${c}", which is not in run ${r.id}'s output`);
-  for (const c of cuts) if (!deleted.some((o) => (o.file === c.file || o.file.endsWith('/' + c.file) || c.file.endsWith('/' + o.file)) && o.start === c.start && o.end === c.end)) err.push(`${at}: ${c.file}:${c.start}-${c.end} is shown as cut but run ${r.id} did not delete exactly those lines`);
+  for (const c of cuts) if (!deleted.some((o) => sameFile(o.file, c.file) && o.start === c.start && o.end === c.end)) err.push(`${at}: ${c.file}:${c.start}-${c.end} is shown as cut but run ${r.id} did not delete exactly those lines`);
   if (!cuts.length) err.push(`${at}: show the deleted lines as a code range with cut true`);
 }
 
@@ -188,27 +189,34 @@ export function validate(sb, repo, limits = DEFAULT_LIMITS, runs = {}) {
 
 // ---------- what the player needs: excerpts, display text and timing ----------
 const WORDS_PER_SECOND = 2.6; // only used before the voice exists, to estimate timing for layout checks
-// A values scene marks what changed since the latest earlier scene showing the same run and label: that item gets
-// `was`, the old value. The same value printed by a second probe under another name (matched=[a], then
-// returned=[a]) is not a change, and neither is a value from another run.
-const bare = (s) => s.replace(/^[\w.$-]+\s*[=:]\s*/, '');
-function withWas(scenes, i) {
+// A values item is a reference: probe `probe` of run `trace`, the `hit`-th time it printed. Its text comes from the
+// log, and so does what it is: one probe is one expression at one line, so the same probe in the same run is the
+// same thing at a later moment. When an earlier scene showed that probe at another moment with other text, the item
+// gets `was`, and the video shows the change. Labels and text play no part in deciding it.
+function withValues(scenes, i, runs) {
   const v = scenes[i].visual;
   if (!v || v.kind !== 'values') return v;
-  const earlier = (label) => { for (let j = i - 1; j >= 0; j--) { const pv = scenes[j].visual; const m = pv && pv.kind === 'values' && pv.trace === v.trace && (pv.items || []).find((x) => x.label === label); if (m) return m.value; } return null; };
-  return { ...v, items: (v.items || []).map((it) => { const was = earlier(it.label); return was !== null && bare(was) !== bare(it.value) ? { ...it, was } : it; }) };
+  const r = runs[v.trace];
+  const items = (v.items || []).map((it) => ({ ...it, value: r ? printed(r, it) ?? '' : '', of: r ? r.hits.filter((h) => h.probe === it.probe).length : 0 }));
+  const earlier = (it) => { for (let j = i - 1; j >= 0; j--) { const pv = scenes[j].visual; const m = pv && pv.kind === 'values' && pv.trace === v.trace && (pv.items || []).find((x) => x.probe === it.probe); if (m) return m; } return null; };
+  return { ...v, items: items.map((it) => { const e = earlier(it), was = e && e.hit !== it.hit && printed(r, e); return was && was !== it.value ? { ...it, was } : it; }) };
 }
 
-export function prepare(sb, repo, durations = {}) {
+// The style picks the player's look; a scene that shows a run gets the command it ran, and the lines its probes
+// printed at are marked as breakpoints in its code.
+export function prepare(sb, repo, durations = {}, runs = {}) {
   const n = sb.scenes.length;
   return {
     ...sb,
+    look: STYLES[sb.brief?.style]?.look || 'tour',
     scenes: sb.scenes.map((sc, i) => {
+      const r = sc.visual && runs[sc.visual.trace];
+      const probes = r ? r.ops.filter((o) => o.kind === 'probe') : [];
       const ex = sc.code.map(({ file, start, end, cut }) => {
         const l = locate(sb, file), m = cut ? { kind: 'del', lines: Array.from({ length: end - start + 1 }, (_, j) => start + j), created: false } : marked(repo, sb, file), set = new Set(m.lines);
         const tag = cut ? 'deleted in the run' : !l.tree ? null : (sb.tags && sb.tags[l.tree]) || (l.tree === 'base' ? 'before' : l.tree === 'repo' ? 'unchanged' : '#' + l.tree.replace(/^pr-/, ''));
         const lines = (readRef(repo, sb, file) || []).slice(start - 1, end);
-        return { file: l.file, start, tag, kind: m.kind, created: m.created, marks: lines.map((_, j) => set.has(start + j)), lines };
+        return { file: l.file, start, tag, kind: m.kind, created: m.created, marks: lines.map((_, j) => set.has(start + j)), bp: lines.map((_, j) => probes.some((o) => sameFile(o.file, file) && o.start === start + j)), lines };
       });
       // Drop the indentation every shown line shares.
       const ind = ex.flatMap((e) => e.lines.filter((l) => l.trim()).map((l) => l.match(/^\s*/)[0].replace(/\t/g, '    ').length));
@@ -221,7 +229,7 @@ export function prepare(sb, repo, durations = {}) {
       const lead = i === 0 ? 2.4 : 0.7;
       return {
         ...sc,
-        title: fixIds(sc.title), say: fixIds(sc.say), reveal: sc.reveal && fixIds(sc.reveal), aside: sc.aside && fixIds(sc.aside), visual: displayVisual(withWas(sb.scenes, i)),
+        title: fixIds(sc.title), say: fixIds(sc.say), reveal: sc.reveal && fixIds(sc.reveal), aside: sc.aside && fixIds(sc.aside), visual: { ...displayVisual(withValues(sb.scenes, i, runs)), ...(r ? { cmd: r.cmd } : {}) },
         excerpt: ex.map((e) => ({ ...e, lines: e.lines.map((l) => l.replace(/\t/g, '    ').slice(cut)) })),
         audio, sayEnd, revealAt, lead, dur: lead + audio + (i === n - 1 ? 2.5 : 0.9),
       };

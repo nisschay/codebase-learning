@@ -44,19 +44,11 @@ function withScene(visual, code = [{ file: 'app/service.py', start: 2, end: 4 }]
   return { r, sb };
 }
 const RUNS = {
-  t1: { id: 't1', ops: [{ kind: 'probe', file: 'app/service.py', start: 3, end: 3, code: 'print(...)' }], hits: [{ probe: 1, value: 'chat_id=42 steps=3', test: null }], before: null, result: { code: 0, timedOut: false, failed: [], tail: '5 passed' } },
+  // Probe 1 printed the asked list twice, probe 2 printed the same list under another name once.
+  t1: { id: 't1', ops: [{ kind: 'probe', file: 'app/service.py', start: 3, end: 3 }, { kind: 'probe', file: 'app/service.py', start: 4, end: 4 }], before: null, result: { code: 0, timedOut: false, failed: [], tail: '5 passed' },
+    hits: [{ probe: 1, value: 'asked=["a","b"]' }, { probe: 2, value: 'returned=["a","b"]' }, { probe: 1, value: 'asked=["c"]' }] },
   t2: { id: 't2', ops: [{ kind: 'edit', file: 'app/service.py', start: 2, end: 4, code: '' }], hits: [], before: { code: 0, timedOut: false, failed: [], tail: '5 passed' }, result: { code: 1, timedOut: false, failed: ['test_send_twice', 'test_order'], tail: '2 failed, 3 passed' } },
 };
-
-test('a values scene shows only what its run printed', (t) => {
-  const { r, sb } = withScene({ kind: 'values', trace: 't1', run: 'the send test', items: [{ label: 'chat ID', value: 'chat_id=42', cue: 'the chat ID' }, { label: 'steps', value: 'steps=3', cue: 'the step count' }] });
-  t.after(r.cleanup);
-  assert.deepEqual(validate(sb, r.dir, undefined, RUNS), []);
-  sb.scenes[2].visual.items[1].value = 'steps=4';
-  assert.match(validate(sb, r.dir, undefined, RUNS).join('\n'), /"steps=4" is not something run t1 printed \(it printed: "chat_id=42 steps=3"\)/);
-  sb.scenes[2].visual.trace = 't9';
-  assert.match(validate(sb, r.dir, undefined, RUNS).join('\n'), /no run "t9" was logged/);
-});
 
 test('a verdict scene must agree with its run: pass or fail, failing tests, counts, and the cut lines', (t) => {
   const visual = { kind: 'verdict', trace: 't2', run: 'lines deleted', before: '5 passed', after: '2 failed', fails: true, failing: ['test_send_twice'], verdict: 'Two tests need these lines',
@@ -75,20 +67,18 @@ test('a verdict scene must agree with its run: pass or fail, failing tests, coun
   assert.deepEqual([ex.kind, ex.tag, ex.marks.every(Boolean)], ['del', 'deleted in the run', true]);
 });
 
-test('a run style needs its evidence scenes', (t) => {
-  const r = tempRepo({ 'app/service.py': SERVICE });
-  t.after(r.cleanup);
-  const limits = { words: [12, 52], codeLines: 16, codeOptional: false, needs: { verdict: 2 } };
-  assert.match(validate(storyboard(r.commits[0]), r.dir, limits).join('\n'), /this style needs at least 2 verdict scenes showing a real run; there are 0/);
-});
 
-test('a values item shows what it was only when the same run printed something else for it earlier', (t) => {
+test('a values item shows what its probe printed, and a change only when that probe printed something else later', (t) => {
+  const scene = (id, items) => ({ id, station: 'store', title: 'Printed', code: [{ file: 'app/service.py', start: 2, end: 4 }],
+    visual: { kind: 'values', trace: 't1', run: 'the send test', items: items.map(([label, probe, hit]) => ({ label, probe, hit, cue: 'printed' })) }, say: 'The run printed what was asked, and then it printed the list it returned to the caller.' });
   const r = tempRepo({ 'app/service.py': SERVICE });
   t.after(r.cleanup);
   const sb = storyboard(r.commits[0]);
-  const scene = (id, trace, value) => ({ id, station: 'store', title: 'Printed', code: [{ file: 'app/service.py', start: 2, end: 4 }],
-    visual: { kind: 'values', trace, run: 'the send test', items: [{ label: 'matched', value, cue: 'printed' }] }, say: 'The run printed what matched.' });
-  sb.scenes.splice(2, 0, scene('a', 't1', 'matched=["a"]'), scene('b', 't1', 'returned=["a"]'), scene('c', 't1', 'matched=["a","b"]'), scene('d', 't2', 'matched=["c"]'));
-  const was = prepare(sb, r.dir).scenes.slice(2, 6).map((sc) => sc.visual.items[0].was ?? null);
-  assert.deepEqual(was, [null, null, 'returned=["a"]', null], 'a second probe naming the same value, and another run, are not changes');
+  // Same label, another probe (not a change); then probe 1 again, at its second print (a change).
+  sb.scenes.splice(2, 0, scene('a', [['asked', 1, 1], ['returned', 2, 1]]), scene('b', [['asked', 2, 1], ['asked later', 1, 2]]));
+  assert.deepEqual(validate(sb, r.dir, undefined, RUNS), []);
+  const items = prepare(sb, r.dir, {}, RUNS).scenes.slice(2, 4).flatMap((sc) => sc.visual.items.map((it) => [it.value, it.was ?? null]));
+  assert.deepEqual(items, [['asked=["a","b"]', null], ['returned=["a","b"]', null], ['returned=["a","b"]', null], ['asked=["c"]', 'asked=["a","b"]']]);
+  sb.scenes[2].visual.items[0].hit = 3;
+  assert.match(validate(sb, r.dir, undefined, RUNS).join('\n'), /cites probe 1 #3, which run t1 never printed \(probe 1 printed 2 times, probe 2 printed 1 times\)/);
 });

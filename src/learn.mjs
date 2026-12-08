@@ -222,8 +222,9 @@ export async function learn(argv) {
       }
       // Checks; whatever fails goes back to the same Claude session, up to three rounds.
       for (let round = 0; ; round++) {
-        const problems = validate(sb, repo, limits, loadRuns(traces));
-        if (!problems.length) problems.push(...await layoutCheck(prepare(sb, repo)));
+        const runs = loadRuns(traces);
+        const problems = validate(sb, repo, limits, runs);
+        if (!problems.length) problems.push(...await layoutCheck(prepare(sb, repo, {}, runs)));
         if (!problems.length) { log('storyboard passes all checks'); break; }
         log(`${problems.length} problem(s):\n  - ` + problems.join('\n  - '));
         if (round === 3) throw new Error('storyboard still fails its checks; see ' + sbFile);

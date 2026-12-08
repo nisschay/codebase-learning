@@ -33,8 +33,9 @@ export async function rerender(argv) {
   if (!repo || !fs.existsSync(repo)) throw new UsageError('this run does not say where its repository is; pass --repo <path>');
 
   sb.brief = { ...DEFAULT_BRIEF, ...sb.brief };
-  const problems = validate(sb, repo, limitsFor(sb.brief), loadRuns(path.join(run, 'traces')));
-  if (!problems.length) problems.push(...await layoutCheck(prepare(sb, repo)));
+  const runs = loadRuns(path.join(run, 'traces'));
+  const problems = validate(sb, repo, limitsFor(sb.brief), runs);
+  if (!problems.length) problems.push(...await layoutCheck(prepare(sb, repo, {}, runs)));
   if (problems.length) {
     log(`${problems.length} problem(s):\n  - ` + problems.join('\n  - '));
     if (!o['check-only']) throw new Error('fix storyboard.json (or run learn-code again with --revise) before rendering');

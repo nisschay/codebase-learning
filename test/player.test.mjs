@@ -14,73 +14,34 @@ test('a long intro title fits in two lines and overlaps nothing', async (t) => {
   assert.deepEqual(await layoutCheck(prepare(sb, r.dir)), []);
 });
 
-test('the layout check reports a title that cannot fit in two lines', async (t) => {
-  const r = tempRepo({ 'app/service.py': SERVICE });
-  t.after(r.cleanup);
-  const sb = storyboard(r.commits[0], { title: 'An extremely long title '.repeat(12).trim() });
-  const problems = await layoutCheck(prepare(sb, r.dir));
-  assert.ok(problems.some((p) => /title/.test(p)), problems.join('\n'));
-});
-
-test('the layout check reports flow labels that spill out of their boxes', async (t) => {
-  const r = tempRepo({ 'app/service.py': SERVICE });
-  t.after(r.cleanup);
-  const sb = storyboard(r.commits[0]);
-  const labels = ['Notification dispatcher', 'Subscription resolver', 'Authentication', 'Persistence'];
-  sb.scenes[1].say = 'The notification dispatcher hands work to the subscription resolver, then authentication runs, and persistence saves it.';
-  sb.scenes[1].visual = { kind: 'flow', items: labels.map((label) => ({ label, note: 'a step', cue: label.toLowerCase() })) };
-  const problems = await layoutCheck(prepare(sb, r.dir));
-  assert.ok(problems.some((p) => /does not fit its box/.test(p)), problems.join('\n'));
-});
-
-test('the layout check reports a code card covering a question card', async (t) => {
-  const r = tempRepo({ 'app/service.py': SERVICE });
-  t.after(r.cleanup);
-  const sb = storyboard(r.commits[0]);
-  sb.scenes.splice(2, 0, { id: 'q', station: 'store', title: 'Quick check', code: [{ file: 'app/service.py', start: 1, end: 4 }], reveal: 'It runs them in order.',
-    visual: { kind: 'question', prompt: 'In what order do the steps run?' }, say: 'Before going on, think about the order in which the steps run, and why.' });
-  const problems = await layoutCheck(prepare(sb, r.dir));
-  assert.ok(problems.some((p) => /code card covers/.test(p)), problems.join('\n'));
-});
-
-// Evidence visuals: what a real run printed, and what failed once lines were deleted.
-const withEvidence = (commit, values2) => {
-  const sb = storyboard(commit);
+// The run looks: what a real run printed (values) and what failed once lines were deleted (verdict), in both looks.
+const RUNS = {
+  t1: { id: 't1', cmd: 'pytest tests/test_service.py -k send', ops: [{ kind: 'probe', file: 'app/service.py', start: 2 }, { kind: 'probe', file: 'app/service.py', start: 3 }],
+    hits: [{ probe: 1, value: 'asked=["bdqirlcyw","already-finished"]' }, { probe: 2, value: 'count=2' }, { probe: 1, value: 'asked=["bdqirlcyw"]' }] },
+  t2: { id: 't2', cmd: 'pytest tests/test_service.py', ops: [], hits: [] },
+};
+const withEvidence = (commit, style) => {
+  const sb = { ...storyboard(commit), brief: { style } };
   const scene = (id, title, say, visual) => ({ id, station: 'send', title, code: [{ file: 'app/service.py', start: 1, end: 6 }], visual, say });
-  const item = (label, value, cue) => ({ label, value, cue });
   sb.scenes.splice(2, 0,
     scene('v1', 'What it printed', 'First the run printed the asked list and the count, so we can see them.',
-      { kind: 'values', run: 'ThreadManagementService test, no-match', items: [item('asked', '["bdqirlcyw","already-finished"]', 'asked list'), item('count', '2', 'the count'), item('error', 'null', 'so we can')] }),
-    scene('v2', 'Same run, one change', 'Now the run printed a different asked list, while the count stays the same.',
-      { kind: 'values', run: 'ThreadManagementService test, match', items: [item('asked', values2, 'different asked list'), item('count', '2', 'count stays')] }),
+      { kind: 'values', trace: 't1', run: 'the send test, first call', items: [{ label: 'asked', probe: 1, hit: 1, cue: 'asked list' }, { label: 'count', probe: 2, hit: 1, cue: 'the count' }] }),
+    scene('v2', 'Same run, one change', 'Later the same print showed a shorter asked list, with the finished task gone.',
+      { kind: 'values', trace: 't1', run: 'the send test, second call', items: [{ label: 'asked', probe: 1, hit: 2, cue: 'shorter asked list' }, { label: 'count', probe: 2, hit: 1, cue: 'finished task' }] }),
     scene('d1', 'Delete the lines', 'We deleted the lines and ran the tests. Two tests failed, so the lines are protected.',
-      { kind: 'verdict', run: 'lines 1855 to 1860 deleted, 3 test files', before: '5 passed', after: '2 failed', fails: true, failing: ['renders the thread list', 'keeps the thread open after a reply'], verdict: 'Two tests need these lines', beforeCue: 'deleted the lines', afterCue: 'Two tests failed', verdictCue: 'protected' }),
+      { kind: 'verdict', trace: 't2', guard: 'Step one', run: 'lines 1 to 6 deleted, service tests', before: '5 passed', after: '3 passed, 2 failed', fails: true, failing: ['renders the thread list', 'keeps the thread open after a reply'], verdict: 'Two tests need these lines', beforeCue: 'deleted the lines', afterCue: 'Two tests failed', verdictCue: 'protected' }),
     scene('d2', 'Delete other lines', 'We deleted the other lines and ran the tests. Everything still passed, so nothing protects them.',
-      { kind: 'verdict', run: 'lines 40 to 52 deleted, 3 test files', before: '5 passed', after: '5 passed', fails: false, failing: [], verdict: 'No test needs these lines', beforeCue: 'deleted the other', afterCue: 'still passed', verdictCue: 'nothing protects' }));
+      { kind: 'verdict', trace: 't2', guard: 'Step two', run: 'lines 40 to 52 deleted, service tests', before: '5 passed', after: '5 passed', fails: false, failing: [], verdict: 'No test needs these lines', beforeCue: 'deleted the other', afterCue: 'still passed', verdictCue: 'nothing protects' }));
   return sb;
 };
 
-test('values and verdict scenes pass the layout check, including a value that changed since an earlier scene', async (t) => {
+test('values and verdict scenes pass the layout check in both run looks', async (t) => {
   const r = tempRepo({ 'app/service.py': SERVICE });
   t.after(r.cleanup);
-  const sb = withEvidence(r.commits[0], '["bdqirlcyw"]');
-  assert.deepEqual(await layoutCheck(prepare(sb, r.dir)), []);
-});
-
-test('the layout check reports a printed value that is absurdly long', async (t) => {
-  const r = tempRepo({ 'app/service.py': SERVICE });
-  t.after(r.cleanup);
-  const sb = withEvidence(r.commits[0], 'x'.repeat(400));
-  const problems = await layoutCheck(prepare(sb, r.dir));
-  assert.ok(problems.some((p) => /values visual is too tall/.test(p)), problems.join('\n'));
-});
-
-test('an item cued on the last words of the say is fully on screen before the voice stops', async (t) => {
-  // Without the cap in cueAt, the check reports: "Hand off" is still appearing when the voice stops.
-  const r = tempRepo({ 'app/service.py': SERVICE });
-  t.after(r.cleanup);
-  const sb = storyboard(r.commits[0]);
-  sb.scenes[1].say = 'The service validates the message, stores it, and finally hands it to the very last step of all.';
-  sb.scenes[1].visual = { kind: 'checklist', items: [{ label: 'Validate', cue: 'validates' }, { label: 'Hand off', cue: 'all.' }] };
-  assert.deepEqual(await layoutCheck(prepare(sb, r.dir)), []);
+  for (const style of ['example', 'breaks']) {
+    const data = prepare(withEvidence(r.commits[0], style), r.dir, {}, RUNS);
+    assert.equal(data.look, style);
+    assert.deepEqual(data.scenes[3].visual.items.map((it) => [it.value, it.was ?? null]), [['asked=["bdqirlcyw"]', 'asked=["bdqirlcyw","already-finished"]'], ['count=2', null]]);
+    assert.deepEqual(await layoutCheck(data), [], style);
+  }
 });

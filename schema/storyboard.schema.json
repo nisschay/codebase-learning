@@ -116,7 +116,7 @@
               "items": {
                 "type": "array",
                 "maxItems": 4,
-                "description": "checklist, steps, summary, chapter: rows. flow: actors in the order messages travel, sender first. question: answer choices. values: what the run printed, label = what it is, value = the exact printed text.",
+                "description": "checklist, steps, summary, chapter: rows. flow: actors in the order messages travel, sender first. question: answer choices. values: what the run printed, label = what it is in plain words, probe and hit = which printed line.",
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
@@ -125,11 +125,8 @@
                     "label": {"type": "string", "maxLength": 26},
                     "note": {"type": "string", "maxLength": 44},
                     "cue": {"type": "string", "description": "Exact phrase from `say`; the item appears when it is spoken"},
-                    "value": {
-                      "type": "string",
-                      "maxLength": 64,
-                      "description": "values: the exact text a probe printed in the cited run"
-                    }
+                    "probe": {"type": "integer", "minimum": 1, "description": "values: which probe of the cited run (Probe N in its report)"},
+                    "hit": {"type": "integer", "minimum": 1, "description": "values: which time that probe printed (#n in its report); the video shows that text"}
                   }
                 }
               },
@@ -203,6 +200,11 @@
                 "type": "string",
                 "maxLength": 60,
                 "description": "verdict: the takeaway, e.g. No test needs these lines"
+              },
+              "guard": {
+                "type": "string",
+                "maxLength": 28,
+                "description": "verdict: a short name for the deleted lines, e.g. Unmatched error"
               },
               "beforeCue": {"type": "string"},
               "afterCue": {"type": "string"},

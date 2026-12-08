@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CACHE } from './paths.mjs';
-import { prepare } from './storyboard.mjs';
+import { prepare, loadRuns } from './storyboard.mjs';
 import { narrate } from './voice.mjs';
 import { stills, renderVideo } from './render.mjs';
 import { PACES } from './learning.mjs';
@@ -13,7 +13,7 @@ export async function finish(run, sb, repo, { video = true, open = false, log = 
   log('voicing with Kokoro...');
   const narration = path.join(run, 'narration');
   const durations = narrate(sb, narration, path.join(CACHE, 'voice'), PACES[sb.brief?.pace || 'normal'].speed, log);
-  const data = prepare(sb, repo, durations);
+  const data = prepare(sb, repo, durations, loadRuns(path.join(run, 'traces')));
   const stillsDir = path.join(run, 'stills');
   fs.rmSync(stillsDir, { recursive: true, force: true });
   const st = await stills(data, stillsDir);
