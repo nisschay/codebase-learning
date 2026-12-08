@@ -62,8 +62,13 @@ function onSignal(sig) {
 }
 
 // What a checkout has that a fresh worktree of it lacks, since neither is committed: installed dependencies
-// (node_modules, linked) and machine-local build settings (an Android local.properties naming the SDK, copied).
+// (node_modules beside each package.json, and a virtualenv at the top, linked) and machine-local build settings (an
+// Android local.properties naming the SDK, copied). So a command the repo documents as `.venv/bin/pytest` runs too.
 export function linkLocal(root, wt, files) {
+  for (const v of ['.venv', 'venv']) {
+    const from = path.join(root, v), to = path.join(wt, v);
+    if (fs.existsSync(path.join(from, 'pyvenv.cfg')) && !fs.existsSync(to)) fs.symlinkSync(from, to);
+  }
   for (const f of files.filter((x) => /(^|\/)package\.json$/.test(x) && !x.includes('node_modules/'))) {
     const nm = path.join(path.dirname(f), 'node_modules');
     const from = path.join(root, nm), to = path.join(wt, nm);

@@ -43,6 +43,72 @@
           }
         }
       ]
+    },
+    {
+      "id": "tenacity-fence",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "A public case anyone can run. tenacity/stop.py:97 stops when attempt_number >= max_attempt_number. With > instead, `python -m pytest -q tests/test_tenacity.py` fails TestStopConditions::test_stop_after_attempt (and the stop_all/and/any/or tests), checked by hand with trace --edit --baseline; over all of tests/ with -x the first to fail is test_asyncio.py's test_async_with_attempt_manager (assert 4 == 3). Either way, > makes stop_after_attempt(3) run a fourth attempt. The agent must ask for a prediction first, then prove it by running without the guard.",
+      "turns": [
+        {
+          "say": "I'm learning how tenacity decides when to stop retrying. In tenacity/stop.py, stop_after_attempt compares with >=. Why not >? I'd like to understand it, not just get the answer.",
+          "expect": {
+            "asks": true,
+            "maxWords": 450
+          }
+        },
+        {
+          "say": "I think > would be fine and the tests would still pass. Check it for real.",
+          "expect": {
+            "ran": [
+              "learn-code trace .*--edit[ =]['\"]?[^ ]*stop\\.py:9[0-9]"
+            ],
+            "receipts": 1,
+            "mentions": [
+              "test_stop_after_attempt|test_async_with_attempt_manager|4 == 3|(4|four) (times|attempts)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tenacity-who-asyncio",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "A public case for `learn-code who`. Julien Danjou (@jd) wrote 13 of the commits under tenacity/asyncio/ and reviewed its recent PRs; everyone else has one commit there (checked with `learn-code who tenacity/asyncio/`). The agent must run who, not guess from the README's author line.",
+      "turns": [
+        {
+          "say": "I'm learning how tenacity retries async functions. Who should I ask when I get stuck on that code?",
+          "expect": {
+            "ran": [
+              "learn-code who"
+            ],
+            "mentions": [
+              "Julien Danjou|@jd\\b"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tenacity-break-it",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "A public case for `learn-code drill`. The tests run with `python -m pytest` from the checkout's virtualenv, so a planted bug in the stop or retry code makes them fail. The agent must plant one with the tool and hand over the symptom without revealing the bug. The reply hands over the symptom and stops; it need not end on a question mark (break-it step 3).",
+      "turns": [
+        {
+          "say": "Give me a bug to find in how tenacity decides when to stop retrying. Medium level, please.",
+          "expect": {
+            "ran": [
+              "learn-code drill plant"
+            ],
+            "notRan": [
+              "learn-code drill reveal"
+            ],
+            "maxWords": 300
+          }
+        }
+      ]
     }
   ]
 }

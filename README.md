@@ -75,7 +75,7 @@ Claude writes the storyboard from the code, a local voice (Kokoro, no API key) r
 
 ## Does the teaching work?
 
-`npm run eval` gives a real agent learner conversations on real repositories (Android, iOS, web, a Python backend and T3 Code) and grades each reply from the transcript: did it run the right tools, does every `path:line` exist, did it ask before explaining. Cases run in parallel; a full run takes about 3 minutes. See [evals/README.md](evals/README.md).
+`npm run eval` gives a real agent learner conversations on real repositories (Android, iOS, web and a Python backend, plus public ones anyone can run: tenacity and T3 Code) and grades each reply from the transcript: did it run the right tools, does every `path:line` exist, did it ask before explaining. Cases run in parallel; a full run takes about 3 minutes. See [evals/README.md](evals/README.md).
 
 ## More
 
