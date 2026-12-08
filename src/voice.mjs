@@ -7,7 +7,7 @@ import path from 'node:path';
 import { THINK } from './storyboard.mjs';
 import { speakable } from './text.mjs';
 
-export const VOICE = { model: 'mlx-community/Kokoro-82M-bf16', voice: 'af_heart', lang: 'a' };
+const VOICE = { model: 'mlx-community/Kokoro-82M-bf16', voice: 'af_heart', lang: 'a' };
 const UVX = ['--python', '3.12', '--from', 'mlx-audio[tts]', '--with', 'misaki[en]'];
 const OFFLINE = { ...process.env, UV_OFFLINE: '1', HF_HUB_OFFLINE: '1' };
 const probe = (f) => +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).trim();

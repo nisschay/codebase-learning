@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { resolveCommit, assertRef } from '../git.mjs';
+import { resolveCommit } from '../git.mjs';
 import { expandHome } from '../paths.mjs';
 import { UsageError } from '../errors.mjs';
 
@@ -212,4 +212,3 @@ export function locate(text, anchor) {
   return { status: 'changed' };
 }
 
-export { assertRef };

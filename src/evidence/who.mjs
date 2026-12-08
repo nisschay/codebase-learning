@@ -10,7 +10,7 @@ import { isBot } from './history.mjs';
 import { loadProgress, saveProgress, today } from './progress.mjs';
 import { table, short, plural } from './md.mjs';
 
-export const WHO_USAGE = `usage: learn-code who <file>:<line>[-<end>] | <file> | <folder>/ ... [--repo .] [--ref HEAD] [--no-gh] [--top 5]
+const WHO_USAGE = `usage: learn-code who <file>:<line>[-<end>] | <file> | <folder>/ ... [--repo .] [--ref HEAD] [--no-gh] [--top 5]
        learn-code who ask --question "<what you want to know>" [--at <file>:<line>[-<end>]] [--to "<name>"]
        learn-code who asks [--all]
        learn-code who answered <id> --note "<what they said>"
@@ -27,7 +27,7 @@ const INACTIVE = 365; // days without a commit anywhere in the repo
 const daysBetween = (a, b) => Math.max(0, (new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / DAY);
 
 // Each target as { label, file?, start?, end?, path? }: a line range, a whole file, or a folder.
-export function parseTarget(repo, spec) {
+function parseTarget(repo, spec) {
   if (/:\d+(-\d+)?$/.test(spec)) {
     const loc = parseLocation(spec);
     const file = repoPath(repo, loc.file);
@@ -127,7 +127,7 @@ export function activeKnowers(repo, target, opts) {
 }
 
 // One line saying why someone knows it, from the facts that ranked them.
-export function because(p) {
+function because(p) {
   const bits = [];
   if (p.exact) bits.push(`wrote ${plural(p.exact, 'commit')} on these lines`);
   else if (p.commits) bits.push(`${plural(p.commits, 'commit')} here`);
@@ -138,7 +138,7 @@ export function because(p) {
 
 const display = (p) => (p.name.startsWith('@') ? p.name : p.login ? `${p.name} (@${p.login})` : p.name);
 
-export function whoReport(repo, targets, { useGh = true, top = 5 } = {}) {
+function whoReport(repo, targets, { useGh = true, top = 5 } = {}) {
   const people = knowers(repo, targets, { useGh });
   const out = [`# Who to ask: ${targets.map((t) => t.label).join(', ')}`, '',
     `From git at ${repo.commit.slice(0, 10)} (\`${repo.ref}\`)${repo.gh() ? ' and the reviews of its pull requests on GitHub' : ''}. Recent work counts more than old work; writing the exact lines counts most.`, ''];

@@ -10,7 +10,7 @@ import { UsageError } from '../errors.mjs';
 import { commitsWithFiles, yearBefore, projectPrefix, areaOf, ownership, topAuthors, isBot } from './history.mjs';
 import { table, more, plural } from './md.mjs';
 
-export const MAP_USAGE = `usage: learn-code map [--repo .] [--ref HEAD] [--write] [--no-gh]
+const MAP_USAGE = `usage: learn-code map [--repo .] [--ref HEAD] [--write] [--no-gh]
   Prints what git knows about the repository at the commit: what is in it, the team's own guides, the build and CI
   files at its top (where the real commands are), the files that change most, and who knows each area.
   --write   also save it to <repo>/.learn-code/map.md (with the commit it was built from)
@@ -19,7 +19,7 @@ export const MAP_USAGE = `usage: learn-code map [--repo .] [--ref HEAD] [--write
 const RECENT_MAX = 20000;
 
 // Guides the team wrote for people and for coding agents: the rules code alone does not show.
-export function teamGuides(files) {
+function teamGuides(files) {
   const docs = files.filter((f) => !NOISE.test(f));
   const pick = (re, max = 6) => docs.filter((f) => re.test(f)).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b)).slice(0, max);
   const skills = docs.filter((f) => /(^|\/)\.(claude|agents|codex|cursor)\/skills\/[^/]+\/SKILL\.md$/.test(f) && !/\/learn-code\//.test(f));
@@ -37,7 +37,7 @@ export function teamGuides(files) {
 const CI = /^(\.github\/workflows\/[^/]+\.ya?ml|\.gitlab-ci\.yml|\.circleci\/config\.yml|Jenkinsfile|bitbucket-pipelines\.yml|azure-pipelines\.yml|\.buildkite\/[^/]+\.ya?ml|\.travis\.yml|codemagic\.yaml|bitrise\.yml|fastlane\/Fastfile)$/;
 // Top-level folders copied in rather than written here (vendored repositories, reference copies, imported data): many
 // files, few commits. Counting them as the team's code would swamp every number below.
-export function copiedIn(repo, files) {
+function copiedIn(repo, files) {
   const counts = new Map();
   for (const f of files) if (f.includes('/')) counts.set(f.split('/')[0], (counts.get(f.split('/')[0]) || 0) + 1);
   return [...counts].filter(([, n]) => n >= 1000).map(([dir, n]) => ({ dir: dir + '/', files: n, commits: +(repo.gitOk('rev-list', '--count', repo.commit, '--', dir) || 0) }))
@@ -46,7 +46,7 @@ export function copiedIn(repo, files) {
 
 // Areas for "who knows what": top folders, and one level further inside a folder that holds a quarter of the files
 // across several subfolders (a monorepo's apps/ and packages/), where the top folder alone says nothing.
-export function areaFn(files, prefix) {
+function areaFn(files, prefix) {
   const level1 = (f) => areaOf(f, prefix);
   const size = new Map(), kids = new Map();
   for (const f of files) {
@@ -204,9 +204,4 @@ export async function mapCommand(argv) {
     fs.writeFileSync(file, `<!-- learn-code map; commit: ${repo.commit}; regenerate with: learn-code map --write -->\n${text}`);
     console.error(`saved ${file}`);
   }
-}
-
-// The commit a saved map was built from, or null.
-export function savedMapCommit(text) {
-  return (/<!-- learn-code map; commit: ([0-9a-f]{40})/.exec(text || '') || [])[1] || null;
 }

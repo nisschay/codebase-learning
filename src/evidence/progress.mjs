@@ -24,12 +24,12 @@ export const INTERVALS = [0, 1, 3, 7, 16, 35];
 const DAY = 864e5;
 
 export const today = () => new Date().toISOString().slice(0, 10);
-export const addDays = (date, n) => new Date(new Date(date + 'T00:00:00Z').getTime() + n * DAY).toISOString().slice(0, 10);
+const addDays = (date, n) => new Date(new Date(date + 'T00:00:00Z').getTime() + n * DAY).toISOString().slice(0, 10);
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'learner';
 
 // The folder is named "<repo folder>-<first commit>" to be readable, but found by the first commit alone, so a clone in
 // a folder with another name finds the same progress.
-export function progressFile(repo, learner = repo.learner()) {
+function progressFile(repo, learner = repo.learner()) {
   const base = path.join(HOME, 'progress'), id = repo.identity();
   let dir = `${slug(path.basename(repo.root))}-${id}`;
   try { dir = fs.readdirSync(base).find((d) => d.endsWith(`-${id}`)) || dir; } catch { /* no progress yet */ }
@@ -94,7 +94,7 @@ function legacySessions(repo, learner) {
     .filter((m) => m && m[2] === learner).map((m) => ({ date: m[1], part: m[3], confidence: +m[4], score: +m[5] / +m[6], raw: `${m[5]}/${m[6]}`, weakest: m[7], legacy: true }));
 }
 
-export const PROGRESS_USAGE = `usage: learn-code progress [--repo .] [--learner <name>]
+const PROGRESS_USAGE = `usage: learn-code progress [--repo .] [--learner <name>]
        learn-code progress add --part "<part of the code>" --confidence <1-5> --score <right>/<asked> --weakest "<point>" [--at <file:line>]
   Shows (or records) this learner's calibration checks and question history for the repository. Kept in
   ${path.join(HOME, 'progress')} (never in the repo), keyed by the repository and git config user.name.`;

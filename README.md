@@ -1,18 +1,8 @@
 # learn-code
 
-Turn your coding agent into a teacher for your codebase, and make narrated videos from the real code.
-
-| Tour | Worked example | What breaks |
-| --- | --- | --- |
-| ![A tour scene: the stops along the top, the code, and a table of how task IDs are matched](docs/images/look-tour.jpg) | ![A debugger scene: dark, a call stack along the top, and a watch panel with values a real run printed, old ones struck out](docs/images/look-example.jpg) | ![An experiment scene: grid paper, a guard scoreboard, deleted lines struck through, test counts and a Caught stamp](docs/images/look-breaks.jpg) |
-
-*One question about T3 Code's background wait tool, in three of the video looks.*
+Turn your coding agent into a teacher for your codebase. It teaches in conversation, and makes reading pages and narrated videos from the real code.
 
 AI answers make people feel they understand code they could not change on their own. learn-code makes the agent teach instead: it asks before it explains, cites a `path:line` for every claim, and checks answers by running the code. It knows no language, so a Kotlin app, a Swift app, a Python backend and a TypeScript monorepo all work the same.
-
-## How it works
-
-![The learner asks, the agent with the learn-code skill reads the code and uses learn-code why, trace, map, bank and progress for what reading cannot show](docs/images/how-it-works.svg)
 
 ## Quick start
 
@@ -24,22 +14,28 @@ learn-code install --repo ~/code/your-app      # adds the skill and an AGENTS.md
 
 Then ask your agent things like:
 
+- "I'm new here. Where should I start?"
 - "Walk me through how billing works."
 - "Why is this retry here? Can I delete it?"
 - "Help me understand this diff before I merge it."
-- "Quiz me on the auth flow."
+- "Give me a bug to find in the retry code."
+- "Who should I ask about the payment webhooks?"
 
-## The tools the agent uses
+## How it works
+
+![The learner asks; the agent with the learn-code skill reads the code and uses the learn-code tools for what reading cannot show: why and who, trace and drill, map and areas, bank and progress](docs/images/how-it-works.svg)
+
+The agent reads the code itself. The `learn-code` command only does what reading cannot:
 
 | Command | What it shows |
 | --- | --- |
 | `learn-code map` | The team's guides, build and CI files, the files that change most, who knows each area |
+| `learn-code areas rate` | A map of the repo's areas where you mark each one Know, Fuzzy or New to me, so the agent starts next to what you know |
 | `learn-code why <file>:<line>` | The commits, PRs, review comments and issues behind those lines |
+| `learn-code who <file>:<line>` | Who still around knows that code; `who ask` saves a question for them and `who asks` drafts the message |
 | `learn-code trace "<test command>" --probe ...` | Runs the repo's own tests in a scratch copy with a print added, and shows the real values |
 | `learn-code trace ... --edit <lines>= --baseline` | Deletes lines and reports which tests fail only without them, or that none do |
-| `learn-code who <file>:<line>` | Who still around knows that code, from who wrote and reviewed it; `who ask` saves a question for them and `who asks` drafts the message |
-| `learn-code areas rate` | A map of the repo's areas where you mark each one Know, Fuzzy or New to me, so the agent starts next to what you know |
-| `learn-code drill plant ...` | A copy of the code with one real bug planted that the tests catch; you find and fix it, the agent hints a rung at a time |
+| `learn-code drill plant ...` | A copy of the code with one real bug planted that the tests catch; you find and fix it, with hints one step at a time |
 | `learn-code bank`, `progress` | Shared questions pinned to lines, spaced reviews, and how well your confidence matches your score |
 
 Everything that runs code does it in a throwaway `git worktree`. Your checkout is never touched.
@@ -63,6 +59,12 @@ learn-code --repo ~/code/your-app                                   # asks what 
 learn-code --repo . --question "How does a message reach the model?" --style tour --yes
 ```
 
+| Tour | Worked example | What breaks |
+| --- | --- | --- |
+| ![A tour scene: the stops along the top, the code, and a table of how task IDs are matched](docs/images/look-tour.jpg) | ![A debugger scene: dark, a call stack along the top, and a watch panel with values a real run printed, old ones struck out](docs/images/look-example.jpg) | ![An experiment scene: grid paper, a guard scoreboard, deleted lines struck through, test counts and a Caught stamp](docs/images/look-breaks.jpg) |
+
+*One question about T3 Code's background wait tool, in three of the video looks.*
+
 | Kind | Flag |
 | --- | --- |
 | A part of the code | `--question "..."` with `--style tour`, `bigpicture`, `socratic`, `why`, `failure`, `rebuild` or `recall` |
@@ -73,7 +75,7 @@ learn-code --repo . --question "How does a message reach the model?" --style tou
 | How a file got this way | `--history path/to/file` |
 | An incident and its fix | `--incident notes.md --fix 651` |
 
-Claude writes the storyboard from the code, a local voice (Kokoro, no API key) reads it, and every code range on screen is checked against the commit. Needs Claude Code, ffmpeg and [uv](https://docs.astral.sh/uv/) on an Apple Silicon Mac; run `learn-code doctor` to check. `--depth glance|standard|deep` sets the length (2, 5 or 12 minutes) and `--audience` the viewer.
+Claude writes the storyboard from the code, a local voice (Kokoro, no API key) reads it, and every code range on screen is checked against the commit. Needs Claude Code, ffmpeg and [uv](https://docs.astral.sh/uv/) on an Apple Silicon Mac; run `learn-code doctor` to check. `--depth glance|standard|deep` sets the length (2, 5 or 12 minutes) and `--audience` the viewer. `--mode practice` starts a long tutoring session in a scratch copy instead.
 
 ## Does the teaching work?
 
@@ -81,6 +83,6 @@ Claude writes the storyboard from the code, a local voice (Kokoro, no API key) r
 
 ## More
 
-- [docs/architecture.md](docs/architecture.md): how the pipeline and the tools fit together
+- [docs/architecture.md](docs/architecture.md): how the pipeline and the tools fit together, and where everything lives
 - [docs/research/coding-struggles.md](docs/research/coding-struggles.md): the research behind the skill's design
 - [AGENTS.md](AGENTS.md): working on learn-code itself

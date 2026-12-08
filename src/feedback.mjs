@@ -13,7 +13,7 @@ import { HOME } from './paths.mjs';
 import { UsageError } from './errors.mjs';
 import { run } from './evidence/repo.mjs';
 
-export const FEEDBACK_USAGE = `usage: learn-code feedback add --command <name> --note "<what was wrong or missing>" [--expected "<what it should have said>"] [--repo .] [--args "<the arguments you ran it with>"]
+const FEEDBACK_USAGE = `usage: learn-code feedback add --command <name> --note "<what was wrong or missing>" [--expected "<what it should have said>"] [--repo .] [--args "<the arguments you ran it with>"]
        learn-code feedback list [--all] [--json]
        learn-code feedback resolve <id>... --fixed "<commit, eval case or reason>"
   Records where a command (map, why, trace, bank, progress, or the skill itself) was wrong or left
@@ -21,9 +21,9 @@ export const FEEDBACK_USAGE = `usage: learn-code feedback add --command <name> -
   Write the note as a fact a maintainer can check: the file and line, what the command printed, what is true instead.`;
 
 const COMMANDS = new Set(['map', 'why', 'trace', 'bank', 'progress', 'learn', 'install', 'skill', 'other']);
-export const feedbackFile = (home = HOME) => path.join(home, 'feedback.jsonl');
+const feedbackFile = (home = HOME) => path.join(home, 'feedback.jsonl');
 
-export function readFeedback(home = HOME) {
+function readFeedback(home = HOME) {
   const file = feedbackFile(home);
   if (!fs.existsSync(file)) return [];
   const byId = new Map();
@@ -49,7 +49,7 @@ function repoInfo(dir) {
   return { repo: root, remote: remote || null, commit: git('rev-parse', 'HEAD').out.trim() || null, branch: git('rev-parse', '--abbrev-ref', 'HEAD').out.trim() || null };
 }
 
-export function addFeedback({ command, note, expected, args, repo = '.' }, { home = HOME, now = new Date() } = {}) {
+function addFeedback({ command, note, expected, args, repo = '.' }, { home = HOME, now = new Date() } = {}) {
   if (!command || !COMMANDS.has(command)) throw new UsageError(`--command must be one of ${[...COMMANDS].join(', ')}`);
   if (!note || note.trim().length < 10) throw new UsageError('--note must say what was wrong or missing (at least a sentence)');
   const e = { id: crypto.randomBytes(4).toString('hex'), at: now.toISOString(), command, args: args || null, note: note.trim(), expected: expected?.trim() || null, ...repoInfo(repo), status: 'open' };
@@ -57,7 +57,7 @@ export function addFeedback({ command, note, expected, args, repo = '.' }, { hom
   return e;
 }
 
-export function resolveFeedback(ids, fixed, { home = HOME, now = new Date() } = {}) {
+function resolveFeedback(ids, fixed, { home = HOME, now = new Date() } = {}) {
   if (!ids.length) throw new UsageError('resolve needs at least one id');
   if (!fixed?.trim()) throw new UsageError('resolve needs --fixed "<commit, eval case or reason>"');
   const known = new Map(readFeedback(home).map((e) => [e.id, e]));
@@ -67,7 +67,7 @@ export function resolveFeedback(ids, fixed, { home = HOME, now = new Date() } = 
   return ids.map((id) => ({ ...known.get(id), status: 'resolved', fixed: fixed.trim() }));
 }
 
-export function renderFeedback(entries, { all = false } = {}) {
+function renderFeedback(entries, { all = false } = {}) {
   const shown = entries.filter((e) => all || e.status !== 'resolved');
   if (!shown.length) return all ? 'No feedback recorded yet.\n' : 'No open feedback. (`learn-code feedback list --all` shows resolved entries.)\n';
   const out = [`# learn-code feedback (${shown.length}${all ? '' : ' open'})`, ''];

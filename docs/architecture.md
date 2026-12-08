@@ -54,7 +54,6 @@ The teaching agent reads the code itself, in whatever language it is: no code un
 | `skills/codebase-tutor/` | the long-form tutor's system prompt; the CLI reads it from here, `install` does not copy it |
 | `integrations/agents-snippet.md` | the block `install` writes into `AGENTS.md` / `CLAUDE.md` |
 | `integrations/learn-code-folder.md` | the `.learn-code/README.md` that `install --repo` writes |
-| `integrations/ci/learn-code.yml` | an example CI job for the shared folder; not installed |
 | `<repo>/.learn-code/` | shared and committed: `map.md`, `areas.json`, `why/` rationale cards, `bank/` questions |
 | `~/.learn-code/progress/` | personal, never committed: calibration, reviews, area ratings, drills and saved questions per repo and learner |
 | `~/.learn-code/drills/` | the learners' drill copies and what was planted in each |

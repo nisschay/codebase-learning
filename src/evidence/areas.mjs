@@ -13,7 +13,7 @@ import { knowers } from './who.mjs';
 import { buildPage, openBrowser } from '../pages.mjs';
 import { table } from './md.mjs';
 
-export const AREAS_USAGE = `usage: learn-code areas [--repo .]                 the areas, this learner's ratings and where to start
+const AREAS_USAGE = `usage: learn-code areas [--repo .]                 the areas, this learner's ratings and where to start
        learn-code areas set <file.json | ->            save the areas the agent wrote (checked against the commit)
        learn-code areas rate [--no-open]               a page to mark each area Know, Fuzzy or New to me
   The areas file, written by the agent after reading the repository:
@@ -24,7 +24,7 @@ export const AREAS_USAGE = `usage: learn-code areas [--repo .]                 t
   4 to 14 areas; names up to 28 characters, "does" up to 110, link labels up to 24; "start" (optional) is the
   line to read first. Saved to <repo>/.learn-code/areas.json with the commit, for the team to share.`;
 
-export const RATINGS = { know: 'Know', fuzzy: 'Fuzzy', unknown: 'New to me' };
+const RATINGS = { know: 'Know', fuzzy: 'Fuzzy', unknown: 'New to me' };
 const file = (repo) => path.join(repo.root, '.learn-code', 'areas.json');
 
 const isPath = (repo, p) => repo.has(p.replace(/\/$/, '')) || repo.files().some((f) => f.startsWith(p.replace(/\/?$/, '/')));
@@ -61,7 +61,7 @@ export function checkAreas(repo, d) {
   return err;
 }
 
-export function loadAreas(repo) {
+function loadAreas(repo) {
   try { return JSON.parse(fs.readFileSync(file(repo), 'utf8')); } catch { return null; }
 }
 
@@ -79,7 +79,7 @@ const list = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(
 
 // Where to start: fuzzy areas next to known ones first (the next step from what they know), then new areas that
 // connect to known or fuzzy ones. Returns [{ id, name, why }].
-export function startHere(d, ratings) {
+function startHere(d, ratings) {
   const names = Object.fromEntries(d.areas.map((a) => [a.id, a.name]));
   const nb = new Map(d.areas.map((a) => [a.id, new Set()]));
   for (const l of d.links || []) { nb.get(l.from)?.add(l.to); nb.get(l.to)?.add(l.from); }

@@ -10,7 +10,7 @@ export function assertRef(ref, what = 'ref') {
 }
 
 // True for a plain branch or tag name, false for HEAD, a SHA expression (HEAD~1, main^2, @{u}) and the like.
-export function isPlainName(repo, ref) {
+function isPlainName(repo, ref) {
   if (ref === 'HEAD' || /[~^@:]/.test(ref)) return false;
   try { git(repo, 'check-ref-format', '--branch', ref); return true; } catch { return false; }
 }
