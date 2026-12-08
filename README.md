@@ -23,24 +23,22 @@ Then ask your agent things like:
 
 ## How it works
 
-![The learner asks; the agent with the learn-code skill reads the code and uses the learn-code tools for what reading cannot show: why and who, trace and drill, map and areas, bank and progress](docs/images/how-it-works.svg)
+![The learner asks; the agent with the learn-code skill reads the code and uses the learn-code tools for what reading cannot show: why and who, trace and drill, map and areas, and progress](docs/images/how-it-works.svg)
 
 The agent reads the code itself. The `learn-code` command only does what reading cannot:
 
 | Command | What it shows |
 | --- | --- |
 | `learn-code map` | The team's guides, build and CI files, the files that change most, who knows each area |
-| `learn-code areas rate` | A map of the repo's areas where you mark each one Know, Fuzzy or New to me, so the agent starts next to what you know |
+| `learn-code areas` | The repo's areas as the agent wrote them, checked against the commit, and which ones you said you know, so the agent starts next to them |
 | `learn-code why <file>:<line>` | The commits, PRs, review comments and issues behind those lines |
-| `learn-code who <file>:<line>` | Who still around knows that code; `who ask` saves a question for them and `who asks` drafts the message |
+| `learn-code who <file>:<line>` | Who still around knows that code, from who wrote it and who reviewed it |
 | `learn-code trace "<test command>" --probe ...` | Runs the repo's own tests in a scratch copy with a print added, and shows the real values |
 | `learn-code trace ... --edit <lines>= --baseline` | Deletes lines and reports which tests fail only without them, or that none do |
 | `learn-code drill plant ...` | A copy of the code with one real bug planted that the tests catch; you find and fix it, with hints one step at a time |
-| `learn-code bank`, `progress` | Shared questions pinned to lines, spaced reviews, and how well your confidence matches your score |
+| `learn-code progress` | Your past checks: how well your confidence matched your score, and your weak points |
 
 Everything that runs code does it in a throwaway `git worktree`. Your checkout is never touched.
-
-![The areas map: the repo's parts as cards joined by what they do to each other, each marked Know, Fuzzy or New to me](docs/images/areas-map.jpg)
 
 ## Reading pages
 
@@ -67,15 +65,13 @@ learn-code --repo . --question "How does a message reach the model?" --style tou
 
 | Kind | Flag |
 | --- | --- |
-| A part of the code | `--question "..."` with `--style tour`, `bigpicture`, `socratic`, `why`, `failure`, `rebuild` or `recall` |
+| A part of the code | `--question "..."` with `--style tour`, `bigpicture` or `why` |
 | One real input, with the values a real run printed at each step, as a debugger session | `--style example` |
 | What breaks when you delete the important lines, from real test runs, as an experiment with a scoreboard | `--style breaks` |
 | A pull request or stack | `--pr 644` |
 | What changed recently | `--changes 7d` |
-| How a file got this way | `--history path/to/file` |
-| An incident and its fix | `--incident notes.md --fix 651` |
 
-Claude writes the storyboard from the code, a local voice (Kokoro, no API key) reads it, and every code range on screen is checked against the commit. Needs Claude Code, ffmpeg and [uv](https://docs.astral.sh/uv/) on an Apple Silicon Mac; run `learn-code doctor` to check. `--depth glance|standard|deep` sets the length (2, 5 or 12 minutes) and `--audience` the viewer. `--mode practice` starts a long tutoring session in a scratch copy instead.
+Claude writes the storyboard from the code, a local voice (Kokoro, no API key) reads it, and every code range on screen is checked against the commit. Needs Claude Code, ffmpeg and [uv](https://docs.astral.sh/uv/) on an Apple Silicon Mac; run `learn-code doctor` to check. `--depth glance|standard|deep` sets the length (2, 5 or 12 minutes), `--audience` the viewer, and `--note` anything else in your own words (what to spend the time on, what you already know, what to leave out).
 
 ## Does the teaching work?
 

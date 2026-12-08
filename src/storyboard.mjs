@@ -14,15 +14,13 @@ const files = new Map();
 function readAt(repo, commit, file) {
   const k = commit + ':' + file;
   if (!files.has(k)) {
-    // A folder of notes is plain files on disk, named 'dir:<path>'.
-    const read = commit.startsWith('dir:') ? () => fs.readFileSync(path.join(commit.slice(4), file), 'utf8') : () => git(repo, 'show', k);
-    try { files.set(k, read().split('\n')); } catch { files.set(k, null); }
+    try { files.set(k, git(repo, 'show', k).split('\n')); } catch { files.set(k, null); }
   }
   return files.get(k);
 }
 
-// Storyboards about a PR, changes, history or an incident name files by folder (base/, pr-N/, repo/, notes/ ...).
-// Each folder is one commit, or a folder of notes; a plain codebase storyboard has no folders.
+// Storyboards about a PR or changes name files by folder (base/, pr-N/, head/, repo/), each folder one commit;
+// a plain codebase storyboard has no folders.
 export function locate(sb, file) {
   const [head, ...rest] = file.split('/');
   if (sb.trees && rest.length && sb.trees[head]) return { tree: head, commit: sb.trees[head], file: rest.join('/') };

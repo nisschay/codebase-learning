@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './paths.mjs';
-import { DEPTHS, AUDIENCES } from './learning.mjs';
+import { DEPTHS, AUDIENCES, noteLine } from './learning.mjs';
 import { openRepo } from './evidence/repo.mjs';
 import { activeKnowers, lineLink } from './evidence/who.mjs';
 import { buildPage, openBrowser } from './pages.mjs';
@@ -33,9 +33,7 @@ function lessonSchema(depth) {
 
 function readPrompt(brief, { question, repo, ref, commit }) {
   const lines = [`- ${AUDIENCES[brief.audience].guide}`, `- Depth: **${DEPTHS[brief.depth].label}**.`];
-  if (brief.focus.length) lines.push(`- Spend most of the lesson on: ${brief.focus.join(', ')}.`);
-  if (brief.known) lines.push(`- They already know: ${brief.known}. Don't explain that again; build on it.`);
-  if (brief.skip) lines.push(`- Leave out: ${brief.skip}.`);
+  if (brief.note) lines.push(noteLine(brief.note));
   const [min, max] = SECTIONS[brief.depth];
   return fs.readFileSync(path.join(ROOT, 'prompts', 'read.md'), 'utf8')
     .replaceAll('{{question}}', question).replaceAll('{{repo}}', repo).replaceAll('{{ref}}', ref).replaceAll('{{commit}}', commit.slice(0, 8))
@@ -102,7 +100,7 @@ function lessonData(lesson, repo, meta) {
 export async function readLesson({ run, repoPath, repoName, ref, commit, question, brief, claude, fresh, open, log }) {
   const repo = openRepo(repoPath, commit);
   const file = path.join(run, 'lesson.json');
-  const key = { repoPath, commit, question, brief: { ...brief, pace: 0, quiz: 0, style: 0 } };
+  const key = { repoPath, commit, question, brief: { ...brief, quiz: 0, style: 0 } };
   const saved = fs.existsSync(file) && !fresh ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
   let doc;
   const schema = lessonSchema(brief.depth);

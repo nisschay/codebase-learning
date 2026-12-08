@@ -3,8 +3,7 @@
 //                  and .learn-code/README.md explaining the shared folder the evidence commands write to
 //   --global       ~/.claude/skills/ and ~/.agents/skills/ for every project on this machine, plus ~/.claude/CLAUDE.md
 //                  (and ~/.codex/AGENTS.md when Codex is set up)
-// Running it again updates everything in place. The codebase-tutor skill is not installed: it is the system prompt
-// for `learn-code --mode practice`, which reads it from this repository.
+// Running it again updates everything in place.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -71,7 +70,7 @@ function writeBlock(file, body, log) {
   log(`  ${before ? 'updated' : 'created'} ${file}`);
 }
 
-// <repo>/.learn-code/README.md says what the shared folder holds (map, rationale cards, question bank) and that
+// <repo>/.learn-code/README.md says what the shared folder holds (map, areas, rationale cards) and that
 // progress is personal. Replaced only while it still carries our marker line, so a team's own README is kept.
 const FOLDER_MARK = '<!-- learn-code: managed by `learn-code install`';
 function writeShared(repo, log) {

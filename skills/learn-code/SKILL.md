@@ -25,10 +25,10 @@ You read code in any language: entry points, call paths, the tests that cover a 
 | `learn-code map` | what git knows: the team's own guides, the build and CI files, the files that change most, who knows each area |
 | `learn-code why <file>:<line>[-<end>]` | the commits (through renames), PRs, descriptions, review comments, issues and people behind those lines |
 | `learn-code trace "<command>" --probe '<file>:<line>=<code>'` | the repo's own command run in a scratch copy with your print added: real values. `--edit '<file>:<start>-<end>=<code>'` replaces lines (empty deletes them); `--baseline` also runs it unchanged and reports what fails only with your change |
-| `learn-code who <file>:<line> \| <path>` | who knows that code and is still around, from who wrote it and who reviewed it; `who ask` saves a question for them and `who asks` drafts the message |
-| `learn-code areas set`, `areas rate` | the areas you wrote for the repo, checked against the commit; `rate` opens a page where the learner marks each Know, Fuzzy or New to me, and prints where to start |
+| `learn-code who <file>:<line> \| <path>` | who knows that code and is still around, from who wrote it and who reviewed it |
+| `learn-code areas set`, `areas rate` | the areas you wrote for the repo, checked against the commit; `rate` records which ones the learner said they know and prints where to start |
 | `learn-code drill plant ...` | a copy of the code with one of your candidate bugs planted, the one that makes the tests fail; `guess`, `check` and `reveal` judge the hunt |
-| `learn-code bank ...`, `learn-code progress` | the team's verified questions, due reviews, and this learner's calibration |
+| `learn-code progress` | this learner's past calibration checks, weak points, area ratings and drills |
 
 **Run it, never simulate it.** Whenever a claim depends on what the code does at runtime (a value, which branch runs, what a failure does, whether a test depends on a line), write the probe or edit in the file's own language and run it with `learn-code trace`, using the command the repo's build files or CI use for that test. The print starts with `@@LC@@` so its output can be found:
 
@@ -45,7 +45,7 @@ A run can take minutes. Give your shell call a longer time limit than trace's ow
 
 **When a command is wrong or misses something** you then verified (a hotspot that is generated code, a probe printed but not collected, a PR it did not find), teach from what you verified, tell the learner in one line, and record it so learn-code gets better: `learn-code feedback add --command <name> --args "<what you ran>" --note "<file:line: what it printed, what is true>"`. It stays on this machine. Do not stop the session for it.
 
-The team's shared copies live in `<repo>/.learn-code/`: `map.md` (with the commit it was built from), rationale cards in `why/`, the question bank in `bank/`. Use them, and regenerate when they are behind. Each branch file has a raw git fallback for when the command is not installed.
+The team's shared copies live in `<repo>/.learn-code/`: `map.md` (with the commit it was built from), rationale cards in `why/`, the areas in `areas.json`. Use them, and regenerate when they are behind. Each branch file has a raw git fallback for when the command is not installed.
 
 ## 1. Find the branch
 
@@ -60,16 +60,16 @@ Read the request and pick one. Ask only if two fit equally.
 | find a bug, or get better at debugging and on-call | [debugging](modes/debugging.md) |
 | practise debugging on a planted bug, or be challenged | [break it](modes/break-it.md) |
 | really understand how some code behaves at runtime: state, async, transactions, failures | [trace the machine](modes/trace-the-machine.md) |
-| a narrated video, a page of code translated line by line, or a long drilled tutoring session | [videos, reading pages and the tutor](modes/videos-and-tutor.md) |
+| a narrated video, or a page of code translated line by line | [videos and reading pages](modes/videos-and-reading-pages.md) |
 | learn how a part of the code works, none of the above | the loop below, on that part |
 
 Read the branch file before you start; it replaces nothing below, it adds to it.
 
 ## 2. Place the learner
 
-Check for saved progress first: `learn-code progress` (this learner's calibration, past weak points, drills, and the areas they rated) and `learn-code bank due` (review questions due today; it never prints answers). Open with one due question, or one review question on the weakest point recorded.
+Check for saved progress first: `learn-code progress` (this learner's calibration checks, past weak points, drills, and the areas they rated). When a weak point is recorded for this part, open with one review question on it.
 
-When they are new to the whole repository, or ask something broad ("how does this work?"), place them on the areas map instead of guessing: `learn-code areas` shows the saved areas and their ratings. With no areas saved, read the repo and write 4 to 14 areas and the links between them (`learn-code areas --help` gives the format), save them with `learn-code areas set -`, then have the learner run `learn-code areas rate`, which opens the page and prints where to start. Start with the first area it names. Without the command, read `~/.learn-code/progress/<repo folder name>.md` for lines with this learner's `git config user.name`.
+When they are new to the whole repository, or ask something broad ("how does this work?"), place them on the areas map instead of guessing: `learn-code areas` shows the saved areas and their ratings. With no areas saved, read the repo and write 4 to 14 areas and the links between them (`learn-code areas --help` gives the format), save them with `learn-code areas set -`. Show the learner the area names and ask which they know and which are fuzzy, then record it with `learn-code areas rate --know <ids> --fuzzy <ids>`, which prints where to start. Start with the first area it names. Without the command, read `~/.learn-code/progress/<repo folder name>.md` for lines with this learner's `git config user.name`.
 
 Then, unless the branch file opens with its own questions, ask two or three quick ones, easiest first, before teaching anything: what they already know about this part, and one prediction about the real code ("what do you expect `send_message` returns when the user is blocked?"). Read as much as you like first, but this first reply is the questions and at most one sentence of where things are: no overview, no table of layers, no "the shape first". An overview is teaching, and it answers the prediction before they make it. Their answers set the level:
 
@@ -116,6 +116,4 @@ Record it (outside the repo, so nothing personal is committed):
 
     learn-code progress add --part "<part of the code>" --confidence 4 --score 2/3 --weakest "<point>" --at <path:line>
 
-For a question asked from the bank, record it there instead: `learn-code bank record <id> --score <0-1> --confidence <1-5>`; the bank spaces its next review. Without the command, append `2026-12-07 | <git user.name> | <part> | confidence 4/5 | score 2/3 | weakest: <point> (<path:line>)` to `~/.learn-code/progress/<repo folder name>.md`.
-
-A good question whose answer a command can check (a test, a `learn-code trace` run) is worth keeping for the next person: offer `learn-code bank add --question ... --answer ... --check "<command>" --at <file:start-end>`. It is pinned to those lines, and refused unless the check passes.
+Without the command, append `<today's date> | <git user.name> | <part> | confidence 4/5 | score 2/3 | weakest: <point> (<path:line>)` to `~/.learn-code/progress/<repo folder name>.md`.

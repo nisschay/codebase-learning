@@ -57,3 +57,25 @@ test('areas and reading lessons are checked against the commit', () => {
     r.cleanup();
   }
 });
+
+test('areas rate records what the learner knows and starts next to it', () => {
+  const r = fixtureRepo([{ files: { 'api/a.py': 'A = 1\n', 'db/b.py': 'B = 2\n', 'jobs/c.py': 'C = 3\n', 'ui/d.py': 'D = 4\n' } }]);
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-home-'));
+  try {
+    const area = (id) => ({ id, name: id.toUpperCase(), does: 'Does a thing.', paths: [`${id}/`] });
+    const areas = { summary: 'A tiny app.', areas: ['api', 'db', 'jobs', 'ui'].map(area),
+      links: [{ from: 'ui', to: 'api', label: 'calls' }, { from: 'api', to: 'db', label: 'reads from' }, { from: 'jobs', to: 'db', label: 'writes to' }] };
+    const set = cli(['areas', 'set', '-'], { cwd: r.dir, home, input: JSON.stringify(areas) });
+    assert.equal(set.code, 0, set.err);
+    assert.match(cli(['areas'], { cwd: r.dir, home }).out, /Not rated by/);
+    assert.match(cli(['areas', 'rate', '--know', 'ui', '--fuzzy', 'nope'], { cwd: r.dir, home }).err, /no area nope/);
+    assert.match(cli(['areas', 'rate', '--know', 'ui', '--fuzzy', 'ui'], { cwd: r.dir, home }).err, /both known and fuzzy/);
+    const rated = cli(['areas', 'rate', '--know', 'ui', '--fuzzy', 'api'], { cwd: r.dir, home });
+    assert.equal(rated.code, 0, rated.err);
+    assert.match(rated.out, /Start here, in order:\n1\. API \(fuzzy, next to UI, which you know\)/);
+    assert.match(cli(['progress'], { cwd: r.dir, home }).out, /knows UI; fuzzy on API; new to DB, JOBS\./);
+  } finally {
+    r.cleanup();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});

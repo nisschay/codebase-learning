@@ -66,7 +66,7 @@ function areaFn(files, prefix) {
 
 const extOf = (f) => { const b = path.posix.basename(f); const i = b.lastIndexOf('.'); return i > 0 ? b.slice(i) : '(no extension)'; };
 
-export function buildMap(repo, { useGh = true } = {}) {
+function buildMap(repo, { useGh = true } = {}) {
   if (!useGh) repo.disableGh();
   const all = repo.files();
   const kept = all.filter((f) => !NOISE.test(f));
