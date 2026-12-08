@@ -162,7 +162,9 @@ export async function probeRun(repo, { cmd, cwd = '', probes = [], edits = [], b
   const { before, result } = await withScratch(repo, async (wt) => {
     const before = baseline ? await runOnce(cmd, wt, cwd, timeoutSec, repo.root) : null;
     for (const [f, text] of changed) fs.writeFileSync(path.join(wt, f), text);
-    const result = await runOnce(cmd, wt, cwd, timeoutSec, repo.root);
+    // The committed run shows how long the command takes, so a change that loops forever is stopped soon after.
+    const limit = before && !before.timedOut ? Math.min(timeoutSec, Math.max(30, Math.ceil(before.seconds * 5))) : timeoutSec;
+    const result = await runOnce(cmd, wt, cwd, limit, repo.root);
     return { before, result };
   });
   if (before) result.failLines = failLines(before, result);
@@ -221,6 +223,8 @@ export function renderProbe({ repo, cmd, cwd, ops, before, result, hits, dirty }
     const beforeBad = before.timedOut || before.code !== 0;
     if (beforeBad && !newly.length) {
       out.push('**Inconclusive**: the command already fails (or times out) as committed, so this run cannot show what the changes break. Fix the command first (the end of its committed output is below), or pick one that passes.', '', tail(before), '');
+    } else if (result.timedOut) {
+      out.push(`**The changes make the command hang.** As committed it finished in ${before.seconds}s; with the changes it was still running at ${result.seconds}s and was stopped. The lines are what ends a loop or a wait: that is the finding, and the end of the output shows where it got stuck.`, '', tail(result), '');
     } else if (!result.timedOut && result.code === 0) {
       out.push('**Nothing failed with the changes.** If the change removed or broke behaviour, no test this command runs depends on it: the behaviour is unpinned. Write the test that would show it before trusting that the lines can go.', '');
     } else {

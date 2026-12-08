@@ -4,7 +4,7 @@
 <style>
 /* Transit map: the request is a train, files are stations, anything travelling back is a second line.
    Everything is a pure function of time: init(storyboard) once, then renderAt(t) per frame. */
-:root{--paper:#F3EEE6;--paper2:#EAE3D7;--ink:#16181D;--mute:#7C766C;--line:#2445D6;--relay:#0E9F6E;--train:#FF6B1A;--code:#15171C;--codeink:#E7E3DA;--card:#fff;--good:#DDF3EA;--goodink:#0B6B4B;--bad:#FBE0DE;--badink:#B42318}
+:root{--term:#0E1015;--termline:transparent;--labbad:#FEF3F2;--labbadline:#F4B4AE;--labbadnum:#D92D20;--labbadink:#B42318;--labgood:#0E8F5B;--labwarn:#DC6803;--stampbg:rgba(255,255,255,.7);--paper:#F3EEE6;--paper2:#EAE3D7;--ink:#16181D;--mute:#7C766C;--line:#2445D6;--relay:#0E9F6E;--train:#FF6B1A;--code:#15171C;--codeink:#E7E3DA;--card:#fff;--good:#DDF3EA;--goodink:#0B6B4B;--bad:#FBE0DE;--badink:#B42318}
 *{box-sizing:border-box;margin:0}
 html,body{width:1920px;height:1080px;overflow:hidden}
 body{background:var(--paper);color:var(--ink);font:500 24px/1.4 "IBM Plex Sans",system-ui,sans-serif}
@@ -73,7 +73,7 @@ body{background:var(--paper);color:var(--ink);font:500 24px/1.4 "IBM Plex Sans",
 .p-ok{background:#DDF3EA;color:#0B6B4B}
 .pill.ic{display:inline-flex;align-items:center;gap:8px}.pill.ic svg{width:18px;height:18px;flex:none}
 /* ---- the run looks (example, breaks): code on the left, what the run showed on the right ---- */
-.look-example{--paper:#0D0F14;--paper2:#252A35;--ink:#ECE8E1;--mute:#8E93A0;--card:#161A22;--code:#12151B;--good:#11382A;--goodink:#7EE2B0;--bad:#3D1B1B;--badink:#FF8A80}
+.look-example{--paper:#0D0F14;--paper2:#252A35;--ink:#ECE8E1;--mute:#8E93A0;--card:#161A22;--code:#12151B;--good:#11382A;--goodink:#7EE2B0;--bad:#3D1B1B;--badink:#FF8A80;--term:#07080C;--termline:#262B36;--labbad:#2A1517;--labbadline:#6E2C2C;--labbadnum:#FF8A80;--labbadink:#FFB4AB;--labgood:#4ADE9A;--labwarn:#FDB022;--stampbg:rgba(13,15,20,.85)}
 .look-breaks{--paper:#F5F5F0;--paper2:#E2E2DA;--ink:#121314;--mute:#686862;--line:#121314}
 .look-breaks #stage{background-image:linear-gradient(#E8E8E0 1px,transparent 1px),linear-gradient(90deg,#E8E8E0 1px,transparent 1px);background-size:40px 40px}
 .run-look #map,.run-look #labels,.run-look #rule{display:none}
@@ -126,18 +126,19 @@ body{background:var(--paper);color:var(--ink);font:500 24px/1.4 "IBM Plex Sans",
 .watch .old{margin-top:5px;font-size:18px;line-height:26px;color:#6E7380;text-decoration:line-through;text-decoration-thickness:2px}
 /* verdict: the experiment's result */
 .lab{position:absolute;left:0;top:0;width:700px;display:flex;flex-direction:column;gap:14px}
-.lab .term{background:#0E1015;color:#E7E3DA;border-radius:14px;padding:14px 22px 16px;font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-size:18px;line-height:27px;overflow-wrap:anywhere;min-height:84px}
+.lab .term{background:var(--term);border:1px solid var(--termline);color:#E7E3DA;border-radius:14px;padding:14px 22px 16px;font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-size:18px;line-height:27px;overflow-wrap:anywhere;min-height:84px}
 .lab .term em{display:block;font:600 15px/1.4 "IBM Plex Sans",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8E93A0;margin-bottom:4px}
 .lab .term s{text-decoration:none;color:#12B76A}
 .lab .res{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .lab .rc{border-radius:14px;padding:14px 20px 16px;background:var(--card);border:2px solid var(--paper2)}
 .lab .rk{font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
-.lab .rn{margin-top:6px;font:800 36px/1.08 Archivo,sans-serif;color:#0E8F5B}
-.lab .rc.bad{border-color:#F4B4AE;background:#FEF3F2}.lab .rc.bad .rn{color:#D92D20}
-.lab .names{margin-top:-4px;font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-size:17px;line-height:25px;color:#B42318;background:#FEF3F2;border:2px solid #F4B4AE;border-radius:14px;padding:12px 18px;overflow-wrap:anywhere}
-.lab .stamp{align-self:flex-start;margin:10px 0 0 8px;padding:14px 26px 16px;border:5px solid currentColor;border-radius:14px;font:800 46px/1 Archivo,sans-serif;letter-spacing:.03em;text-transform:uppercase;background:rgba(255,255,255,.7)}
+.lab .rn{margin-top:6px;font:800 36px/1.08 Archivo,sans-serif;color:var(--labgood)}
+.lab .rc.bad{border-color:var(--labbadline);background:var(--labbad)}.lab .rc.bad .rn{color:var(--labbadnum)}
+.lab .names{margin-top:-4px;font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-size:17px;line-height:25px;color:var(--labbadink);background:var(--labbad);border:2px solid var(--labbadline);border-radius:14px;padding:12px 18px;overflow-wrap:anywhere}
+.lab .names > div{padding-left:2ch;text-indent:-2ch}
+.lab .stamp{align-self:flex-start;margin:10px 0 0 8px;padding:14px 26px 16px;border:5px solid currentColor;border-radius:14px;font:800 46px/1 Archivo,sans-serif;letter-spacing:.03em;text-transform:uppercase;background:var(--stampbg)}
 .lab .stamp small{display:block;margin-top:8px;font:700 19px/1.3 "IBM Plex Sans",sans-serif;letter-spacing:0;text-transform:none;max-width:560px}
-.lab .stamp.caught{color:#0E8F5B}.lab .stamp.free{color:#DC6803}
+.lab .stamp.caught{color:var(--labgood)}.lab .stamp.free{color:var(--labwarn)}
 </style></head>
 <body><div id="stage">
   <div id="hdr"><span class="mono" id="hdrL"></span><span id="hdrR"></span></div>
@@ -301,6 +302,8 @@ function codeCard(sc) {
 // A cue is a phrase from `say`; it fires slightly before the voice reaches it. Missing cues fall back to even spacing.
 // A cue on the say's last words would start its reveal as the voice stops, so every reveal (0.08 long) starts by 0.86.
 const cueAt = (sc, cue, dflt) => { const end = sc.sayEnd || 1; if (cue) { const i = sc.say.toLowerCase().indexOf(cue.toLowerCase()); if (i >= 0) return Math.min(0.86 * end, Math.max(0.02, (i / sc.say.length) * end - 0.02)); } return dflt * end; };
+// A long name may wrap only after a separator (path/, Class::, a.b, a#b, a > b), so no word is split mid-way.
+const breakable = (x) => String(x).split(/(?<=::|[/.#>])/).map(esc).join('<wbr>');
 const spread = (n, k, a = 0.12, b = 0.8) => a + (b - a) * (k / Math.max(1, n));
 const chipHtml = (text, top, cls = '') => '<div class="chip v-chip ' + cls + (looksLikeCode(text) ? ' mono' : '') + '" style="top:' + top + 'px">' + esc(text) + '</div>';
 
@@ -452,7 +455,7 @@ V.verdict = (box, v, sc) => {
   box.innerHTML = '<div class="lab"><div class="term v-t"><em>' + esc(v.run || '') + '</em><s>$</s> <span class="v-cmd"></span></div>' +
     '<div class="res"><div class="rc v-b"><div class="rk">As committed</div><div class="rn">' + counts(v.before) + '</div></div>' +
     '<div class="rc v-a' + (fails ? ' bad' : '') + '"><div class="rk">Lines deleted</div><div class="rn">' + counts(v.after) + '</div></div></div>' +
-    (failing.length ? '<div class="names v-n">' + failing.map(x => '<div>' + esc(x) + '</div>').join('') + '</div>' : '') +
+    (failing.length ? '<div class="names v-n">' + failing.map(x => '<div>' + breakable(x) + '</div>').join('') + '</div>' : '') +
     '<div class="stamp v-v ' + (fails ? 'caught' : 'free') + '">' + (fails ? 'Caught' : 'Unnoticed') + '<small>' + esc(v.verdict || '') + '</small></div></div>';
   const t = box.querySelector('.v-t'), c = box.querySelector('.v-cmd'), b = box.querySelector('.v-b'), a = box.querySelector('.v-a'), nm = box.querySelector('.v-n'), vd = box.querySelector('.v-v');
   const cb = cueAt(sc, v.beforeCue, spread(3, 0)), ca = cueAt(sc, v.afterCue, spread(3, 1)), cv = cueAt(sc, v.verdictCue, spread(3, 2));

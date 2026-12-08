@@ -21,6 +21,7 @@ A clone is found by its `origin` remote (owner/name) in `~/StudioProjects`, `~/p
       "why": "the fact a person checked, and the miss it guards against",
       "turns": [{ "say": "what the learner types",
                   "expect": { "ran": ["regex a Bash command must match"], "notRan": ["regex none may match"],
+                              "ranSoFar": ["regex a command in this turn or an earlier one must match"],
                               "receipts": 2,          // at least this many path:line receipts that exist
                               "asks": true,           // the reply ends by asking the learner something
                               "maxWords": 400,        // ask first, explain after

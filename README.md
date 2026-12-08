@@ -2,7 +2,11 @@
 
 Turn your coding agent into a teacher for your codebase, and make narrated videos from the real code.
 
-![A frame from a learn-code video about how T3 Code's background wait tool matches task IDs](docs/images/video-frame.jpg)
+| Tour | Worked example | What breaks |
+| --- | --- | --- |
+| ![A tour scene: the stops along the top, the code, and a table of how task IDs are matched](docs/images/look-tour.jpg) | ![A debugger scene: dark, a call stack along the top, and a watch panel with values a real run printed, old ones struck out](docs/images/look-example.jpg) | ![An experiment scene: grid paper, a guard scoreboard, deleted lines struck through, test counts and a Caught stamp](docs/images/look-breaks.jpg) |
+
+*One question about T3 Code's background wait tool, in three of the video looks.*
 
 AI answers make people feel they understand code they could not change on their own. learn-code makes the agent teach instead: it asks before it explains, cites a `path:line` for every claim, and checks answers by running the code. It knows no language, so a Kotlin app, a Swift app, a Python backend and a TypeScript monorepo all work the same.
 

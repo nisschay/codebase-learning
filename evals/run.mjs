@@ -94,6 +94,7 @@ async function runCase(c, clone) {
     delete env.CLAUDECODE; // set when this runs inside a Claude Code session; the eval is a fresh one
     const files = git(wt, 'ls-files').stdout.split('\n').filter(Boolean);
     let session = null;
+    const earlier = [];
     for (const [i, turn] of c.turns.entries()) {
       const r = await claude(turn.say, { cwd: wt, env, resume: session });
       fs.writeFileSync(path.join(dir, `turn-${i + 1}.jsonl`), r.out);
@@ -102,7 +103,8 @@ async function runCase(c, clone) {
       session = t.sessionId || session;
       cost += t.cost;
       fs.writeFileSync(path.join(dir, `turn-${i + 1}.md`), `> ${turn.say}\n\nCommands:\n${t.commands.map((x) => '    ' + x.split('\n').join('\n    ')).join('\n')}\n\n${t.reply}\n`);
-      const g = gradeTurn(t, turn.expect, { root: wt, files });
+      const g = gradeTurn(t, turn.expect, { root: wt, files, earlier });
+      earlier.push(...t.commands);
       fails.push(...g.fails.map((f) => `turn ${i + 1}: ${f}`));
     }
     const after = status();

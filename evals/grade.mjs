@@ -64,11 +64,12 @@ export function receipts(reply, root, files) {
 const ending = (s) => s.trim().split(/\n\s*\n/).filter((p) => p.trim()).slice(-3).join('\n');
 const words = (s) => (s.match(/\S+/g) || []).length;
 
-// expect: { ran: [regex], notRan: [regex], receipts: <min valid>, asks: bool, maxWords: n, mentions: [regex] }
-export function gradeTurn(t, expect = {}, { root, files }) {
+// expect: { ran: [regex], ranSoFar: [regex] (this turn or an earlier one), notRan: [regex], receipts: <min valid>, asks: bool, maxWords: n, mentions: [regex] }
+export function gradeTurn(t, expect = {}, { root, files, earlier = [] }) {
   const fails = [];
   if (t.error) fails.push(`the run ended with ${t.error}`);
   for (const r of expect.ran || []) if (!t.commands.some((c) => new RegExp(r).test(c))) fails.push(`never ran a command matching /${r}/`);
+  for (const r of expect.ranSoFar || []) if (![...earlier, ...t.commands].some((c) => new RegExp(r).test(c))) fails.push(`never ran a command matching /${r}/ by this turn`);
   for (const r of expect.notRan || []) { const c = t.commands.find((x) => new RegExp(r).test(x)); if (c) fails.push(`ran \`${c.slice(0, 120)}\`, which matches /${r}/`); }
   const rs = receipts(t.reply, root, files);
   for (const r of rs.filter((x) => !x.ok)) fails.push(`receipt ${r.text} is not real: ${r.why}`);

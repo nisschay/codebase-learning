@@ -278,11 +278,12 @@ function isGitRepo(dir) {
 function snapshot(repo, commit) {
   const dir = path.join(CACHE, 'src-' + commit.slice(0, 12));
   if (fs.existsSync(dir)) return dir;
-  const tmp = dir + '.part';
+  // Per process, so two runs on the same new commit don't extract into one folder; the first to finish wins.
+  const tmp = `${dir}.part-${process.pid}`;
   fs.rmSync(tmp, { recursive: true, force: true });
   fs.mkdirSync(tmp, { recursive: true });
   execFileSync('tar', ['-x', '-C', tmp], { input: execFileSync('git', ['-C', repo, 'archive', commit], { maxBuffer: 1 << 30 }) });
-  fs.renameSync(tmp, dir);
+  try { fs.renameSync(tmp, dir); } catch (e) { if (!fs.existsSync(dir)) throw e; fs.rmSync(tmp, { recursive: true, force: true }); }
   return dir;
 }
 

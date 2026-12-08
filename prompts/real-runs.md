@@ -3,7 +3,7 @@
 This style shows what the code really does when it runs. The working directory is a git checkout of the commit with its dependencies installed. Besides reading, you can run two commands (`--help` on either explains it):
 
 - `learn-code trace "<test command>" --probe '<file>:<line>=<code>'` runs the repo's own tests in a throwaway copy with a print you write, in the file's language, inserted before that line. Start what it prints with `@@LC@@`.
-- `learn-code trace "<test command>" --edit '<file>:<start>-<end>=' --baseline` deletes those lines and runs the tests as committed and without them.
+- `learn-code trace "<test command>" --edit '<file>:<start>-<end>=' --baseline` deletes those lines and runs the tests as committed and without them. Always pass `--baseline` with `--edit`: the committed run's time then bounds the changed one, so lines whose deletion loops forever are stopped within seconds instead of minutes. A hang is a finding (those lines end a loop or a wait); say so in `after`, e.g. "hung, stopped".
 - `learn-code why <file>:<line>` shows the commits and pull requests behind lines, when the reason for them matters.
 
 How to run well:
