@@ -143,7 +143,7 @@ const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, 'g');
 const stripAnsi = (s) => s.replace(ANSI, '');
 const failedTests = (reports) => [...new Set(reports.filter((c) => c.failed).map((c) => `${c.suite ? c.suite + ' > ' : ''}${c.name}`))];
 
-async function runOnce(cmd, wt, cwd, timeoutSec, root) {
+export async function runOnce(cmd, wt, cwd, timeoutSec, root) {
   const since = Date.now() - 1000;
   const r = await runBounded(cmd, { cwd: path.join(wt, cwd || ''), timeoutSec, root });
   r.output = stripAnsi(r.output || '');

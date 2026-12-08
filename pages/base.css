@@ -1,0 +1,29 @@
+/* Shared by every learn-code page: the videos' palette and type, in light and dark. */
+:root {
+  --paper: #F3EEE6; --paper2: #EAE3D7; --card: #FFFFFF; --ink: #16181D; --mute: #6F695F; --line: #DDD5C7;
+  --accent: #FF6B1A; --accent-ink: #B9470A; --blue: #2445D6;
+  --good: #0E8F5B; --good-bg: #DDF3EA; --warn: #B54708; --warn-bg: #FEF0C7; --bad: #B42318; --bad-bg: #FEE4E2;
+  --code: #15171C; --codeink: #E7E3DA; --gutter: #6E6A61; --hl: rgba(255, 107, 26, .16);
+  --shadow: 0 1px 0 var(--paper2), 0 12px 32px rgba(22, 24, 29, .07);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0F1116; --paper2: #1D212B; --card: #171A22; --ink: #ECE8E1; --mute: #9A9FAB; --line: #2A2F3B;
+    --accent: #FF7A33; --accent-ink: #FFB37A; --blue: #8FA8FF;
+    --good: #4ADE9A; --good-bg: #11382A; --warn: #FDB022; --warn-bg: #3A2A0B; --bad: #FF8A80; --bad-bg: #3D1B1B;
+    --code: #0B0D11; --codeink: #E7E3DA; --gutter: #5A5F6B; --hl: rgba(255, 122, 51, .18);
+    --shadow: 0 1px 0 rgba(0, 0, 0, .4), 0 12px 32px rgba(0, 0, 0, .35);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.6 "IBM Plex Sans", system-ui, sans-serif; }
+h1, h2, h3 { font-family: Archivo, system-ui, sans-serif; letter-spacing: -.02em; line-height: 1.15; margin: 0; }
+code, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-ligatures: none; }
+button { font: inherit; color: inherit; }
+a { color: var(--blue); }
+.kicker { font: 700 12px/1.2 "IBM Plex Sans", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
+.kw { color: #7FA7FF; } .st { color: #9BE3B8; } .cm { color: #8E887C; font-style: italic; } .fn { color: #FFB37A; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

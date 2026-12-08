@@ -1,6 +1,7 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
 <link href="fonts/fonts.css" rel="stylesheet">
+<script src="highlight.js"></script>
 <style>
 /* Transit map: the request is a train, files are stations, anything travelling back is a second line.
    Everything is a pure function of time: init(storyboard) once, then renderAt(t) per frame. */
@@ -166,39 +167,6 @@ const looksLikeCode = s => /[\/_(){}=]|[A-Za-z_]\.[A-Za-z_]|^(GET|POST|PUT|PATCH
 const WAITING = /^(pending|queued|waiting|draft|new|open|processing|in progress|streaming)$/i;
 const BAD = /^(failed|failure|error|errored|rejected|cancelled|canceled|expired|timed out|dead)$/i;
 const pillClass = (t) => BAD.test(t) ? 'p-bad' : WAITING.test(t) ? 'p-old' : 'p-new';
-
-/* ---- syntax colours, by file extension ---- */
-const KW = {
-  py: 'async await def return if not or and in for while try except finally raise class None True False with as lambda is else elif from import yield pass',
-  js: 'async await function return if else for while try catch finally throw class new const let var import export from default null undefined true false this of in yield',
-  go: 'func return if else for range go defer select case switch type struct interface package import var const nil true false chan map',
-  kt: 'fun return if else for while try catch finally throw class object val var import package null true false suspend when is in as override data private public internal protected open abstract sealed companion lateinit const inline this super interface enum new static final void',
-  sw: 'func return if else guard for while repeat do try catch throw throws rethrows class struct enum protocol extension let var import nil true false async await actor self Self private public internal fileprivate open static final override init deinit in is as some any switch case default where defer',
-};
-const LANG = {py: 'py', js: 'js', mjs: 'js', ts: 'js', tsx: 'js', jsx: 'js', go: 'go', kt: 'kt', kts: 'kt', java: 'kt', swift: 'sw', dart: 'js'};
-const reCache = {};
-// Prose (notes, logs, docs) keeps plain text: only `code spans` and headings stand out.
-const PROSE = /\.(md|txt|log|rst|csv)$|^[^.]+$/i;
-function prose(raw) {
-  if (/^\s*#{1,6}\s/.test(raw)) return '<span style="color:#F2EDE4;font-weight:700">' + esc(raw) + '</span>';
-  return raw.split(/(`[^`]+`)/).map((p, k) => k % 2 ? '<span class="st">' + esc(p.slice(1, -1)) + '</span>' : esc(p)).join('');
-}
-function hi(raw, file) {
-  if (PROSE.test(file.split('/').pop())) return prose(raw);
-  const lang = LANG[file.split('.').pop()] || 'js';
-  const re = reCache[lang] ??= new RegExp('(' + (lang === 'py' ? '#' : '\\/\\/') + '.*$)|("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|`[^`]*`)|\\b(' + KW[lang].split(' ').join('|') + ')\\b|\\.([A-Za-z_]\\w*)(?=\\()', 'g');
-  re.lastIndex = 0;
-  let out = '', last = 0, m;
-  while ((m = re.exec(raw))) {
-    out += esc(raw.slice(last, m.index));
-    if (m[1]) out += '<span class="cm">' + esc(m[1]) + '</span>';
-    else if (m[2]) out += '<span class="st">' + esc(m[2]) + '</span>';
-    else if (m[3]) out += '<span class="kw">' + m[3] + '</span>';
-    else out += '.<span class="fn">' + esc(m[4]) + '</span>';
-    last = re.lastIndex;
-  }
-  return out + esc(raw.slice(last));
-}
 
 let SB, LOOK = 'tour', ST = [], SX = {}, scenes = [], cur = -1;
 

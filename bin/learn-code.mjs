@@ -2,7 +2,7 @@
 // learn-code: one entry point for learning a codebase.
 //   Videos and the tutor (headless Claude): learn (the default command), render, plus install and doctor.
 //   Tools for a teaching agent (git, the repo's own commands and a scratch copy; no model calls, no language
-//   knowledge: the agent reads the code): map, why, trace, bank, progress; and feedback, where misses are written down.
+//   knowledge: the agent reads the code): map, why, trace, bank, progress, who, areas, drill; and feedback, where misses are written down.
 import { UsageError } from '../src/errors.mjs';
 
 const lazy = (file, fn) => async (argv) => (await import(file))[fn](argv);
@@ -16,11 +16,14 @@ const COMMANDS = {
   bank: lazy('../src/evidence/bank.mjs', 'bankCommand'),
   progress: lazy('../src/evidence/progress.mjs', 'progressCommand'),
   trace: lazy('../src/evidence/trace.mjs', 'traceCommand'),
+  who: lazy('../src/evidence/who.mjs', 'whoCommand'),
+  drill: lazy('../src/evidence/drill.mjs', 'drillCommand'),
+  areas: lazy('../src/evidence/areas.mjs', 'areasCommand'),
   feedback: lazy('../src/feedback.mjs', 'feedbackCommand'),
 };
 
 const help = `learn-code <command>
-  learn     (default) a narrated video of real code, an interactive tutor, or both
+  learn     (default) a narrated video of real code, an interactive tutor, or both; --mode read for a reading page
   render    re-render a saved run without asking Claude:  learn-code render --run <slug or folder>
   install   add the learning skill and the AGENTS.md / CLAUDE.md snippet:  learn-code install --repo <path> | --global
   doctor    check git, claude, ffmpeg, uv, the browser and the voice
@@ -31,7 +34,10 @@ Tools for a teaching agent (git, the repo's own commands and a scratch copy; any
   trace     learn-code trace "<command>" --probe '<file>:<line>=<code>' [--edit ...] [--baseline]
             your lines added to a scratch copy, the repo's command run there: real values, real failures
   bank      learn-code bank add|list|show|due|record|check   shared questions pinned to lines, each with a check
+  areas     learn-code areas [set <file> | rate]   the repo's areas, and a page where the learner marks what they know
+  drill     learn-code drill plant "<test command>" --bug ... --bug ...   a bug hidden in a copy of the code to find and fix
   progress  learn-code progress [add ...]   this learner's calibration (confidence against score) and reviews
+  who       learn-code who <file>:<lines> | <folder>/   who to ask about some code; who ask / asks: questions saved for them
 
 When one of them is wrong or leaves something out:
   feedback  learn-code feedback add --command <name> --note "..."   recorded locally, read by whoever improves learn-code

@@ -18,8 +18,15 @@ The teaching agent reads the code itself, in whatever language it is: no code un
 - **trace** (`trace.mjs`, `probe.mjs`). `--probe <file>:<line>=<code>` inserts the agent's code before the line, with `@@LC@@` replaced by a numbered tag; `--edit <file>:<start>-<end>=<code>` replaces lines. Ops use the committed line numbers and apply bottom-up; code without indentation takes the line's. The command runs in a scratch worktree with a time limit; probe lines are collected from the output and from every JUnit-style XML report written during the run (`junitReports`, by mtime), which is also where failing test names come from. `--baseline` runs the unchanged copy first in the same worktree, so the two runs differ only by the ops; without a report, the lines only the changed run printed that mention a failure (`failLines`) are shown and logged, since every runner names a failing test on such a line. Exit code 127 is reported as a command the shell could not find, not as a probe that was not reached. With `--baseline`, the changed run's time limit is five times the committed run's (at least 30 s), so a deletion that loops forever is stopped quickly and reported as a hang.
 - **Scratch worktrees** (`scratch.mjs`). `trace` and `bank add|check --run` run code in `git worktree add --detach` under the system temp folder, link in `node_modules`, copy `local.properties`, and remove it in `finally` and on Ctrl-C. `runBounded` kills the whole process group on a timeout; `cleanEnv` puts the checkout's installed tools (its virtualenv, `node_modules/.bin`) first on PATH, the way the repo's own scripts see them.
 - **Anchors** (`repo.mjs` `locate`). Bank questions and rationale cards store a file, a line range and a hash of those lines (trailing spaces ignored). `locate` reports them as the same, moved (the identical lines found once elsewhere), changed or gone.
+- **who** (`who.mjs`). People ranked for some lines, a file or a folder: each commit from `git log -L` (lines) or `git log -- <path>` counts `(wrote those lines ? 2 : 1) × 0.5^(age / 365 days)`, age measured back from the checked-out commit's date, so an old checkout is not all stale; reviewers of the newest PRs behind those commits (REST API, accounts typed `Bot` left out) add half that. Git names are joined to GitHub logins through the commit's author on GitHub. Anyone with no commit anywhere in the repo for a year counts 0.3 and is listed after everyone active; `activeKnowers` widens from the lines to the file to the folder until someone active is found. Saved questions (`who ask`) live in the learner's progress file, not the repo.
+- **areas** (`areas.mjs`, `pages/areas.html`). The agent writes the areas (it read the code); `areas set` checks every path against the commit and saves them in `.learn-code/areas.json`. `areas rate` adds file counts and the top people per area (git only), serves the page on `127.0.0.1` on a free port, and saves the ratings the page posts to the learner's progress. The page lays the areas out in columns by link depth (cycles broken at back edges) and orders each column by its parents' positions; a graph a little too wide for the window is zoomed out, a much wider one becomes a list. `startHere` ranks fuzzy areas next to known ones first.
+- **drill** (`drill.mjs`). The agent gives two or three `--bug` candidates; `plant` runs the command once unchanged in a scratch worktree, then each candidate in random order with the hang bound, and keeps the first that fails with newly failing tests (or new failure lines). The learner's copy is `git archive` plus the bug, then `git init` and one commit, so the history holds no trace of the change and `git diff` shows only the learner's edits. Which candidate was planted is kept in the drill's JSON outside the copy and printed only by `reveal`.
 - **Progress** (`progress.mjs`) is keyed by the repository's first commit, so clones and renamed folders share it, and by `git config user.name`. Spacing is Leitner boxes (due after 0, 1, 3, 7, 16 or 35 days); calibration is confidence read as an expected score, minus the actual score, over the last 20 answers.
 - **Evals** (`evals/`). The skill is tested as a whole: `claude -p` in a scratch worktree of a real repo with the skill installed, learner turns resumed in one session, and `grade.mjs` checking each transcript deterministically.
+
+## A reading page
+
+`learn-code --mode read` (`src/read.mjs`, `prompts/read.md`, `pages/read.html`). Claude, with only Read, Grep and Glob in the snapshot, writes a lesson to `lessonSchema`: sections of at most 40 lines, each split into notes of at most 12 lines. `checkLesson` holds it to the commit: real files, ranges inside them, notes in order inside their section and covering every line that is not blank, one right option per check, glossary terms that are used. Failures go back to the same session, up to three rounds. `lessonData` adds each section's lines from git, a GitHub link and the two active people who know it best (`activeKnowers`, git only), and `buildPage` (`src/pages.mjs`) inlines the fonts, `pages/base.css`, the player's highlighter and the data into one HTML file. The lesson is reused when the repo, commit, question and choices match.
 
 ## Things that look odd and why
 
@@ -39,7 +46,8 @@ The teaching agent reads the code itself, in whatever language it is: no code un
 | Path | What |
 | --- | --- |
 | `bin/learn-code.mjs` | command dispatcher: `learn` (default), `render`, `install`, `doctor`, and the agent's tools |
-| `src/evidence/` | the agent's tools: `map`, `why`, `trace` (`probe.mjs` runs it), `bank`, `progress`, and their shared modules |
+| `src/evidence/` | the agent's tools: `map`, `why`, `trace` (`probe.mjs` runs it), `bank`, `progress`, `who`, `areas`, `drill`, and their shared modules |
+| `pages/`, `src/pages.mjs` | the self-contained HTML pages (reading page, areas map) and their shared styles |
 | `src/feedback.mjs` | `learn-code feedback`: misses recorded in `~/.learn-code/feedback.jsonl` |
 | `evals/` | learner turns on real repositories pinned at a commit, and what the agent's replies must show; `npm run eval` |
 | `skills/learn-code/` | the agent skill: main loop plus one file per branch in `modes/` |
@@ -47,7 +55,8 @@ The teaching agent reads the code itself, in whatever language it is: no code un
 | `integrations/agents-snippet.md` | the block `install` writes into `AGENTS.md` / `CLAUDE.md` |
 | `integrations/learn-code-folder.md` | the `.learn-code/README.md` that `install --repo` writes |
 | `integrations/ci/learn-code.yml` | an example CI job for the shared folder; not installed |
-| `<repo>/.learn-code/` | shared and committed: `map.md`, `why/` rationale cards, `bank/` questions |
-| `~/.learn-code/progress/` | personal, never committed: calibration and review schedule per repo and learner |
+| `<repo>/.learn-code/` | shared and committed: `map.md`, `areas.json`, `why/` rationale cards, `bank/` questions |
+| `~/.learn-code/progress/` | personal, never committed: calibration, reviews, area ratings, drills and saved questions per repo and learner |
+| `~/.learn-code/drills/` | the learners' drill copies and what was planted in each |
 | `~/.learn-code/cache` | snapshots, workspaces, voice clips, question menus |
-| `~/.learn-code/runs/<slug>` | `brief.json`, `storyboard.json`, `narration/`, `stills/`, `explainer.mp4`, tutor state |
+| `~/.learn-code/runs/<slug>` | `brief.json`, `storyboard.json`, `narration/`, `stills/`, `explainer.mp4`, tutor state; for a reading page `lesson.json` and `page.html` |

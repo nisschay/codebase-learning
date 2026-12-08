@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading lesson</title>
+<style>
+/*@FONTS@*/
+/*@BASE@*/
+.progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 5; }
+.progress i { display: block; height: 100%; width: 0; background: var(--accent); }
+
+.shell { max-width: 1340px; margin: 0 auto; padding: 0 28px; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 44px; }
+nav.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding: 44px 0 32px; font-size: 14.5px; }
+.toc ol { list-style: none; margin: 14px 0 0; padding: 0; counter-reset: s; }
+.toc li a { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; padding: 7px 10px 7px 8px; border-radius: 9px; color: var(--mute); text-decoration: none; line-height: 1.35; }
+.toc li a:hover { background: var(--paper2); color: var(--ink); }
+.toc li.on a { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+.toc .n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); font: 700 11px/1 "IBM Plex Sans", sans-serif; color: var(--mute); background: var(--paper); }
+.toc li.read .n { border-color: var(--good); color: var(--good); }
+.toc li.passed .n { background: var(--good); border-color: var(--good); color: var(--card); }
+.toc li.missed .n { background: var(--warn); border-color: var(--warn); color: var(--card); }
+.toc .tools { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
+.switch { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; color: var(--ink); user-select: none; }
+.switch input { appearance: none; -webkit-appearance: none; width: 36px; height: 21px; border-radius: 11px; background: var(--line); position: relative; margin: 0; cursor: pointer; transition: background .15s; flex: none; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 15px; height: 15px; border-radius: 50%; background: var(--card); transition: transform .15s; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { transform: translateX(15px); }
+.toc small { display: block; color: var(--mute); line-height: 1.45; font-size: 13px; }
+.score { font-size: 13.5px; color: var(--mute); }
+.score b { color: var(--ink); }
+
+main { padding: 44px 0 120px; min-width: 0; }
+header .repo { font: 500 13px/1.4 "JetBrains Mono", monospace; color: var(--mute); }
+header h1 { font-size: clamp(30px, 4.4vw, 46px); font-weight: 800; margin: 14px 0 14px; max-width: 900px; }
+.asked { display: inline-block; font-size: 15px; color: var(--mute); background: var(--paper2); border-radius: 10px; padding: 6px 12px; margin-bottom: 14px; }
+.asked b { color: var(--ink); font-weight: 600; }
+.lede { font-size: 19px; line-height: 1.55; max-width: 780px; margin: 0 0 18px; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14.5px; color: var(--mute); }
+.facts b { color: var(--ink); }
+.howto { margin: 22px 0 0; padding: 14px 18px; border-radius: 14px; background: var(--card); box-shadow: var(--shadow); font-size: 15px; max-width: 820px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+.howto .k { font-weight: 700; color: var(--accent-ink); }
+
+.sec { margin-top: 64px; scroll-margin-top: 24px; }
+.sec-head { display: grid; grid-template-columns: 40px 1fr; gap: 0 14px; align-items: center; margin-bottom: 18px; max-width: 900px; }
+.sec-head .sub { grid-column: 2; }
+.sec-head .num { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ink); color: var(--paper); font: 800 18px/1 Archivo, sans-serif; }
+.sec-head h2 { font-size: 26px; font-weight: 800; }
+.sec-head .why { margin: 8px 0 8px; color: var(--ink); opacity: .86; }
+.where { font-size: 14px; color: var(--mute); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.where a, .where .file { font: 500 13px/1.4 "JetBrains Mono", monospace; color: var(--blue); text-decoration: none; overflow-wrap: anywhere; }
+.where a:hover { text-decoration: underline; }
+.where .who::before { content: "·"; margin-right: 12px; color: var(--mute); }
+.sec-head code, .check code, .card code, .lede code { font-size: .86em; background: var(--paper2); padding: 1px 5px; border-radius: 5px; }
+.check .opt code { background: color-mix(in srgb, var(--paper2) 70%, transparent); }
+
+.rows { border-radius: 16px; overflow: hidden; box-shadow: var(--shadow); background: var(--card); }
+@media (prefers-color-scheme: dark) { .rows { box-shadow: 0 0 0 1px var(--line), var(--shadow); } .sec-head .num { background: var(--accent); color: #0F1116; } }
+.row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); cursor: default; }
+.row + .row .code { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+.row + .row .note { border-top: 1px solid var(--line); }
+.code { background: var(--code); color: var(--codeink); font: 13.5px/1.62 "JetBrains Mono", monospace; font-variant-ligatures: none; padding: 10px 0; position: relative; transition: background .12s; }
+.row:first-child .code { padding-top: 16px; }
+.row:last-child .code { padding-bottom: 16px; }
+.code::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: transparent; transition: background .12s; }
+.ln { display: grid; grid-template-columns: 4.2ch 1fr; gap: 1.6ch; padding: 0 18px 0 10px; }
+.ln .no { color: var(--gutter); text-align: right; user-select: none; }
+.ln .tx { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.62em; padding-left: calc(var(--i, 0) * 1ch + 4ch); text-indent: -4ch; }
+.note { padding: 12px 20px 12px 22px; font-size: 15.5px; line-height: 1.55; position: relative; transition: background .12s; }
+.note code { font-size: 13.5px; background: var(--paper2); padding: 1px 5px; border-radius: 5px; }
+.row:hover .code, .row.lit .code { background: color-mix(in srgb, var(--code) 86%, var(--accent)); }
+.row:hover .code::before, .row.lit .code::before { background: var(--accent); }
+.row:hover .note, .row.lit .note { background: color-mix(in srgb, var(--accent) 11%, var(--card)); }
+
+/* Try it first: each note stays covered until the reader has had a go and taps it. */
+.cover { display: none; }
+body.try .row:not(.shown) .note { cursor: pointer; }
+body.try .row:not(.shown) .note .tx { filter: blur(6px); opacity: .55; user-select: none; }
+body.try .row:not(.shown) .cover { display: grid; place-items: center; position: absolute; inset: 0; }
+.cover span { font-size: 13.5px; font-weight: 700; color: var(--accent-ink); background: var(--card); border: 1.5px solid color-mix(in srgb, var(--accent) 50%, transparent); padding: 5px 12px; border-radius: 999px; box-shadow: var(--shadow); }
+
+.term { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: help; text-decoration: underline dotted color-mix(in srgb, var(--accent) 70%, transparent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.tip { position: fixed; z-index: 10; max-width: 300px; background: var(--ink); color: var(--paper); font-size: 14px; line-height: 1.45; padding: 10px 13px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); pointer-events: none; opacity: 0; transition: opacity .1s; }
+.tip b { display: block; font-family: Archivo, sans-serif; margin-bottom: 2px; }
+.tip.on { opacity: 1; }
+
+.check { margin-top: 18px; background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 20px 22px; border: 1.5px solid var(--line); max-width: 900px; }
+.check .kicker { margin-bottom: 8px; }
+.check .q { font-size: 18px; font-weight: 600; margin: 0 0 14px; }
+.opts { display: grid; gap: 8px; }
+.opt { display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; text-align: left; border: 1.5px solid var(--line); background: var(--paper); border-radius: 12px; padding: 10px 14px; cursor: pointer; font-size: 15.5px; line-height: 1.45; transition: border-color .12s, background .12s; }
+.opt:hover:not(:disabled) { border-color: var(--accent); }
+.opt:disabled { cursor: default; }
+.opt .l { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--paper2); font: 700 13px/1 "IBM Plex Sans", sans-serif; color: var(--mute); }
+.opt .why { display: none; margin-top: 6px; font-size: 14.5px; color: var(--mute); }
+.opt.right { border-color: var(--good); background: var(--good-bg); }
+.opt.right .l { background: var(--good); color: var(--card); }
+.opt.wrong { border-color: var(--bad); background: var(--bad-bg); }
+.opt.wrong .l { background: var(--bad); color: var(--card); }
+.opt.right .why, .opt.wrong .why { display: block; color: var(--ink); opacity: .85; }
+.opt.faded { opacity: .5; }
+.verdict { margin-top: 12px; font-weight: 700; display: none; }
+.check.done .verdict { display: block; }
+
+.end { margin-top: 80px; display: grid; gap: 22px; max-width: 900px; }
+.card { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 22px 24px; }
+.card h2 { font-size: 22px; font-weight: 800; margin: 6px 0 10px; }
+.card ol { margin: 0; padding-left: 22px; }
+.card li { margin: 6px 0; }
+dl.gloss { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 8px 22px; margin: 0; }
+dl.gloss dt { font-weight: 700; }
+dl.gloss dd { margin: 0; color: var(--mute); }
+.nexts { display: grid; gap: 8px; }
+.nexts div { display: flex; gap: 12px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 12px; padding: 10px 10px 10px 16px; }
+.copy { flex: none; border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 6px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.copy:hover { border-color: var(--accent); }
+footer { margin-top: 36px; font-size: 13.5px; color: var(--mute); }
+
+@media (max-width: 980px) {
+  .shell { grid-template-columns: minmax(0, 1fr); padding: 0 16px; gap: 0; }
+  nav.toc { position: static; max-height: none; padding: 28px 0 0; order: 2; display: none; }
+  main { padding-top: 28px; }
+  .mobile-tools { display: flex !important; }
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .row + .row .note { border-top: 0; }
+  .note { padding: 12px 16px 16px; }
+  .ln { padding-right: 12px; }
+  .code { font-size: 12.5px; }
+  .sec { margin-top: 48px; }
+  .sec-head { grid-template-columns: 34px 1fr; gap: 0 12px; }
+  .sec-head .sub { grid-column: 1 / -1; }
+  .sec-head .num { width: 34px; height: 34px; font-size: 16px; border-radius: 10px; }
+  .sec-head h2 { font-size: 22px; }
+  .where { flex-direction: column; align-items: flex-start; }
+  .where .who::before { content: none; }
+  .lede { font-size: 17px; }
+  .facts { gap: 4px 14px; }
+  .howto { grid-template-columns: 1fr; }
+  dl.gloss { grid-template-columns: 1fr; gap: 2px; }
+  dl.gloss dd { margin-bottom: 8px; }
+}
+.mobile-tools { display: none; position: sticky; top: 3px; z-index: 4; margin: 18px -16px 0; padding: 10px 16px; background: color-mix(in srgb, var(--paper) 90%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="progress"><i id="bar"></i></div>
+<div class="shell">
+  <nav class="toc" aria-label="Sections">
+    <div class="kicker">Reading lesson</div>
+    <ol id="toc"></ol>
+    <div class="tools">
+      <label class="switch"><input type="checkbox" class="tryToggle"> Try it first</label>
+      <small>Covers every note. Read the code, say what it does, then tap the note to check yourself.</small>
+      <div class="score" id="score"></div>
+    </div>
+  </nav>
+  <main>
+    <header>
+      <div class="repo" id="repo"></div>
+      <h1 id="title"></h1>
+      <div class="asked">You asked: <b id="question"></b></div>
+      <p class="lede" id="why"></p>
+      <div class="facts" id="facts"></div>
+      <div class="howto">
+        <span class="k">Read</span><span>Each row of real code has its meaning beside it. Point at a note to light up its lines.</span>
+        <span class="k">Try</span><span>Switch on <b>Try it first</b> to cover the notes and translate the code yourself before you look.</span>
+        <span class="k">Check</span><span>Answer the questions as you go; the dotted words have a plain meaning on hover or tap.</span>
+      </div>
+      <div class="mobile-tools"><label class="switch"><input type="checkbox" class="tryToggle"> Try it first</label><span class="score" id="score2"></span></div>
+    </header>
+    <div id="sections"></div>
+    <div class="end" id="end"></div>
+    <footer id="foot"></footer>
+  </main>
+</div>
+<div class="tip" id="tip" role="tooltip"></div>
+<script>/*@HIGHLIGHT@*/</script>
+<script id="data" type="application/json">/*@DATA@*/</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (id) => document.getElementById(id);
+const KEY = 'learn-code-read:' + D.repo + ':' + D.commit + ':' + D.title;
+const store = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
+store.answers ||= {};
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* a private window: nothing is remembered */ } };
+
+document.title = D.title;
+$('repo').textContent = `${D.repo} · ${D.commit} · for ${D.learner}`;
+$('title').textContent = D.title;
+$('question').textContent = D.question;
+$('why').textContent = D.why;
+const lineCount = D.sections.reduce((n, s) => n + s.lines.length, 0);
+const words = D.sections.reduce((n, s) => n + s.notes.reduce((m, x) => m + x.text.split(/\s+/).length, 0), 0);
+const checks = D.sections.filter((s) => s.check).length;
+$('facts').innerHTML = [`<span><b>${D.sections.length}</b> stretches of code</span>`, `<span><b>${lineCount}</b> real lines, every one explained</span>`,
+  checks ? `<span><b>${checks}</b> checks</span>` : '', `<span>about <b>${Math.max(4, Math.round(words / 170 + lineCount / 14))}</b> minutes</span>`].join('');
+
+// Glossary terms in prose become buttons with their plain meaning; code spans stay code.
+const terms = [...D.glossary].sort((a, b) => b.term.length - a.term.length);
+const termRe = terms.length ? new RegExp('\\b(' + terms.map((t) => t.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\b', 'gi') : null;
+const plainOf = (t) => terms.find((x) => x.term.toLowerCase() === t.toLowerCase());
+function rich(text) {
+  return String(text).split(/(`[^`]+`)/).map((part, k) => {
+    if (k % 2) return '<code>' + esc(part.slice(1, -1)) + '</code>';
+    const safe = esc(part);
+    return termRe ? safe.replace(termRe, (m) => `<button type="button" class="term" data-term="${esc(plainOf(m)?.term || m)}">${m}</button>`) : safe;
+  }).join('');
+}
+
+// Python docstrings and other triple-quoted strings span lines; the line highlighter sees one line at a time.
+// Lines lose the section's common indentation, and a line too long for the column wraps under its own indentation.
+function codeLines(s) {
+  const py = /\.py$/.test(s.file);
+  const expand = (l) => l.replace(/^\t+/, (t) => '    '.repeat(t.length));
+  const lines = s.lines.map(expand);
+  const cut = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length));
+  let inStr = false;
+  return lines.map((full) => {
+    const raw = full.slice(cut), body = raw.trimStart(), indent = raw.length - body.length;
+    const n = py ? (raw.match(/"""|'''/g) || []).length : 0;
+    const html = inStr || n ? '<span class="st">' + esc(body) + '</span>' : hi(body, s.file);
+    if (n % 2) inStr = !inStr;
+    return { html, indent };
+  });
+}
+
+const toc = $('toc'), host = $('sections');
+D.sections.forEach((s, i) => {
+  toc.insertAdjacentHTML('beforeend', `<li data-id="${esc(s.id)}"><a href="#${esc(s.id)}"><span class="n">${i + 1}</span><span>${esc(s.title)}</span></a></li>`);
+  const html = codeLines(s);
+  // Rows: each note with its lines; blank lines between notes stay with the row above, trailing blank lines go.
+  let last = s.lines.length;
+  while (last > 1 && !s.lines[last - 1].trim()) last--;
+  const rows = s.notes.map((n, k) => {
+    const from = k === 0 ? s.start : n.start, to = k === s.notes.length - 1 ? s.start + last - 1 : s.notes[k + 1].start - 1;
+    const ls = [];
+    for (let l = from; l <= to; l++) { const c = html[l - s.start]; ls.push(`<div class="ln"><span class="no">${l}</span><span class="tx" style="--i:${c.indent}">${c.html}</span></div>`); }
+    return `<div class="row" data-k="${k}"><div class="code">${ls.join('')}</div><div class="note"><div class="tx">${rich(n.text)}</div><div class="cover"><span>Your guess, then tap</span></div></div></div>`;
+  }).join('');
+  const where = `${s.link ? `<a href="${esc(s.link)}" target="_blank" rel="noopener">${esc(s.file)}:${s.start}-${s.end}</a>` : `<span class="file">${esc(s.file)}:${s.start}-${s.end}</span>`}` +
+    (s.people.length ? `<span class="who">ask ${s.people.map(esc).join(' or ')}</span>` : '');
+  let check = '';
+  if (s.check) {
+    check = `<div class="check" data-sec="${esc(s.id)}"><div class="kicker">Check yourself</div><p class="q">${rich(s.check.q)}</p><div class="opts">` +
+      s.check.options.map((o, j) => `<button type="button" class="opt" data-j="${j}"><span class="l">${'ABCD'[j]}</span><span>${rich(o.text)}<span class="why">${rich(o.why)}</span></span></button>`).join('') +
+      '</div><div class="verdict"></div></div>';
+  }
+  host.insertAdjacentHTML('beforeend', `<section class="sec" id="${esc(s.id)}"><div class="sec-head"><span class="num">${i + 1}</span><h2>${esc(s.title)}</h2><div class="sub"><p class="why">${rich(s.why)}</p><div class="where">${where}</div></div></div><div class="rows">${rows}</div>${check}</section>`);
+});
+
+// Checks: one go each; the chosen and the right answer explain themselves.
+function answer(box, j, save) {
+  const s = D.sections.find((x) => x.id === box.dataset.sec), right = s.check.options.findIndex((o) => o.right);
+  box.querySelectorAll('.opt').forEach((b, k) => {
+    b.disabled = true;
+    b.classList.toggle('right', k === right);
+    b.classList.toggle('wrong', k === j && j !== right);
+    b.classList.toggle('faded', k !== right && k !== j);
+  });
+  box.classList.add('done');
+  box.querySelector('.verdict').innerHTML = j === right ? '<span style="color:var(--good)">Right.</span>' : '<span style="color:var(--bad)">Not quite.</span> <span style="font-weight:400;color:var(--mute)">The green answer is what the code does.</span>';
+  if (save) { store.answers[s.id] = j; keep(); }
+  marks();
+}
+document.querySelectorAll('.check').forEach((box) => {
+  box.querySelectorAll('.opt').forEach((b) => b.addEventListener('click', () => answer(box, +b.dataset.j, true)));
+  const prev = store.answers[box.dataset.sec];
+  if (prev !== undefined) answer(box, prev, false);
+});
+
+function marks() {
+  let got = 0, done = 0;
+  for (const s of D.sections) {
+    const li = toc.querySelector(`li[data-id="${CSS.escape(s.id)}"]`);
+    const a = store.answers[s.id];
+    if (s.check && a !== undefined) { done++; if (s.check.options[a]?.right) got++; }
+    li.classList.toggle('passed', !!(s.check && a !== undefined && s.check.options[a]?.right));
+    li.classList.toggle('missed', !!(s.check && a !== undefined && !s.check.options[a]?.right));
+  }
+  const tryOn = document.body.classList.contains('try');
+  const rows = document.querySelectorAll('.row'), shown = document.querySelectorAll('.row.shown').length;
+  const text = [checks ? `<b>${got}</b> of ${checks} checks right${done < checks ? ` <span>(${checks - done} to go)</span>` : ''}` : '', tryOn ? `<b>${shown}</b> of ${rows.length} notes uncovered` : ''].filter(Boolean).join('<br>');
+  $('score').innerHTML = text;
+  $('score2').innerHTML = text.replace('<br>', ' · ');
+}
+
+// Try it first: the switch covers every note; a tap uncovers one.
+const toggles = document.querySelectorAll('.tryToggle');
+function setTry(on) {
+  document.body.classList.toggle('try', on);
+  toggles.forEach((t) => { t.checked = on; });
+  if (!on) document.querySelectorAll('.row.shown').forEach((r) => r.classList.remove('shown'));
+  store.try = on; keep(); marks();
+}
+toggles.forEach((t) => t.addEventListener('change', () => setTry(t.checked)));
+document.querySelectorAll('.row').forEach((r) => r.querySelector('.note').addEventListener('click', (e) => {
+  if (!document.body.classList.contains('try') || r.classList.contains('shown')) return;
+  if (e.target.closest('.term')) return;
+  r.classList.add('shown'); marks();
+}));
+
+// The plain meaning of a glossary word, beside it.
+const tip = $('tip');
+let pinned = null;
+function showTip(el) {
+  const g = plainOf(el.dataset.term);
+  if (!g) return;
+  tip.innerHTML = `<b>${esc(g.term)}</b>${esc(g.plain)}`;
+  tip.classList.add('on');
+  const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+  const y = r.top - h - 8 > 8 ? r.top - h - 8 : r.bottom + 8;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const hideTip = () => { tip.classList.remove('on'); pinned = null; };
+document.addEventListener('mouseover', (e) => { const t = e.target.closest('.term'); if (t) showTip(t); else if (!pinned) tip.classList.remove('on'); });
+document.addEventListener('focusin', (e) => { const t = e.target.closest('.term'); if (t) showTip(t); });
+document.addEventListener('click', (e) => { const t = e.target.closest('.term'); if (t) { pinned = t; showTip(t); } else hideTip(); });
+addEventListener('scroll', () => { if (pinned) showTip(pinned); else tip.classList.remove('on'); }, { passive: true });
+
+// The end: takeaways, the glossary, what to ask next.
+const copyBtn = (text) => `<button type="button" class="copy" data-copy="${esc(text)}">Copy</button>`;
+$('end').innerHTML = `<div class="card"><div class="kicker">What to take away</div><h2>In short</h2><ol>${D.summary.map((x) => `<li>${rich(x)}</li>`).join('')}</ol></div>` +
+  (D.glossary.length ? `<div class="card"><div class="kicker">Words used</div><h2>Glossary</h2><dl class="gloss">${D.glossary.map((g) => `<dt>${esc(g.term)}</dt><dd>${esc(g.plain)}</dd>`).join('')}</dl></div>` : '') +
+  `<div class="card"><div class="kicker">Ask your agent next</div><h2>Where to go from here</h2><div class="nexts">${D.next.map((q) => `<div><span>${rich(q)}</span>${copyBtn(q.replace(/`/g, ''))}</div>`).join('')}</div></div>`;
+document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; } catch { b.textContent = 'Select it instead'; }
+  setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+}));
+$('foot').textContent = `Every line above is the real code of ${D.repo} at ${D.commit}, read from git when this page was made.`;
+
+// Reading progress, and which section is on screen.
+const secs = [...document.querySelectorAll('.sec')];
+function onScroll() {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  $('bar').style.width = (max > 0 ? Math.min(100, 100 * scrollY / max) : 100) + '%';
+  let cur = secs[0];
+  for (const s of secs) if (s.getBoundingClientRect().top < innerHeight * 0.35) cur = s;
+  for (const s of secs) {
+    const li = toc.querySelector(`li[data-id="${CSS.escape(s.id)}"]`);
+    li.classList.toggle('on', s === cur);
+    if (s.getBoundingClientRect().bottom < innerHeight * 0.6) li.classList.add('read');
+  }
+}
+addEventListener('scroll', onScroll, { passive: true });
+setTry(!!store.try);
+onScroll();
+</script>
+</body>
+</html>
