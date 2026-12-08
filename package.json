@@ -1,7 +1,7 @@
 {
   "name": "learn-code",
   "version": "0.1.0",
-  "description": "Learn a real codebase: narrated explainer videos built from the code, an interactive tutor, and an agent skill for Claude Code and AGENTS.md agents.",
+  "description": "Turn your coding agent into a teacher for your codebase: a skill for Claude Code and AGENTS.md agents, the tools it uses to show what reading cannot, and narrated videos and reading pages from the real code.",
   "type": "module",
   "license": "MIT",
   "private": true,

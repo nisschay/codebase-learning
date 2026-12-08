@@ -12,15 +12,16 @@ import { parseArgs } from 'node:util';
 import { HOME } from './paths.mjs';
 import { UsageError } from './errors.mjs';
 import { run } from './evidence/repo.mjs';
+import { COMMANDS as ALL } from './commands.mjs';
 
 const FEEDBACK_USAGE = `usage: learn-code feedback add --command <name> --note "<what was wrong or missing>" [--expected "<what it should have said>"] [--repo .] [--args "<the arguments you ran it with>"]
        learn-code feedback list [--all] [--json]
        learn-code feedback resolve <id>... --fixed "<commit, eval case or reason>"
-  Records where a command (map, why, trace, bank, progress, or the skill itself) was wrong or left
+  Records where a command (any learn-code command, or "skill" for the skill itself) was wrong or left
   something out, in ${path.join(HOME, 'feedback.jsonl')}. Nothing leaves this machine.
   Write the note as a fact a maintainer can check: the file and line, what the command printed, what is true instead.`;
 
-const COMMANDS = new Set(['map', 'why', 'trace', 'bank', 'progress', 'learn', 'install', 'skill', 'other']);
+const COMMANDS = new Set([...Object.keys(ALL), 'skill', 'other']);
 const feedbackFile = (home = HOME) => path.join(home, 'feedback.jsonl');
 
 function readFeedback(home = HOME) {

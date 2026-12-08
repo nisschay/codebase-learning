@@ -5,6 +5,6 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const HOME = path.resolve((process.env.LEARN_CODE_HOME || path.join(os.homedir(), '.learn-code')).replace(/^~/, os.homedir()));
-export const CACHE = path.join(HOME, 'cache'); // snapshots, workspaces, voice clips, question menus
-export const RUNS = path.join(HOME, 'runs'); // one folder per video or tutor session
+export const CACHE = path.join(HOME, 'cache'); // snapshots, workspaces, voice clips
+export const RUNS = path.join(HOME, 'runs'); // one folder per video or reading page
 export const expandHome = (p) => path.resolve(p.replace(/^~(?=$|\/)/, os.homedir()));

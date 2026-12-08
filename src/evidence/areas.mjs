@@ -1,21 +1,19 @@
-// `learn-code areas`: the learner's own map of what they know. The agent reads the repository and writes its areas
-// (what each does, its folders) and how they connect; this checks every path against the commit, adds what git knows
-// (how many files, who to ask), and opens a page where the learner marks each area Know, Fuzzy or New to me. The
-// ratings go into their progress, and the agent starts next to what they know: a fuzzy area beside a known one first.
+// `learn-code areas`: the repository's areas and what this learner knows of each. The agent reads the repository and
+// writes its areas (what each does, its folders) and how they connect; `set` checks every path against the commit.
+// The agent asks the learner which areas they know and records it with `rate`, so the next session starts next to
+// what they know: a fuzzy area beside a known one first.
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { openRepo } from './repo.mjs';
 import { UsageError } from '../errors.mjs';
 import { loadProgress, saveProgress, today } from './progress.mjs';
-import { knowers } from './who.mjs';
-import { buildPage, openBrowser } from '../pages.mjs';
 import { table } from './md.mjs';
 
-const AREAS_USAGE = `usage: learn-code areas [--repo .]                 the areas, this learner's ratings and where to start
-       learn-code areas set <file.json | ->            save the areas the agent wrote (checked against the commit)
-       learn-code areas rate [--no-open]               a page to mark each area Know, Fuzzy or New to me
+const AREAS_USAGE = `usage: learn-code areas [--repo .]                       the areas, this learner's ratings and where to start
+       learn-code areas set <file.json | ->                  save the areas the agent wrote (checked against the commit)
+       learn-code areas rate --know <ids> --fuzzy <ids>      record what the learner said they know (comma-separated
+                                                             area ids; every other area is new to them)
   The areas file, written by the agent after reading the repository:
     { "summary": "<what this codebase is, one sentence>",
       "areas": [{ "id": "retry-loop", "name": "Retry loop", "does": "<what it does, one plain sentence>",
@@ -65,16 +63,6 @@ function loadAreas(repo) {
   try { return JSON.parse(fs.readFileSync(file(repo), 'utf8')); } catch { return null; }
 }
 
-// What git adds to each area: how many files, the last change, and who to ask (git only, so it stays fast).
-function enrich(repo, d) {
-  const files = repo.files();
-  return { ...d, areas: d.areas.map((a) => {
-    const mine = files.filter((f) => a.paths.some((p) => f === p.replace(/\/$/, '') || f.startsWith(p.replace(/\/?$/, '/'))));
-    const people = knowers(repo, a.paths.map((p) => ({ label: p, path: p.replace(/\/$/, '') })), { useGh: false }).filter((p) => p.active).slice(0, 2).map((p) => p.name);
-    return { ...a, files: mine.length, people };
-  }) };
-}
-
 const list = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs.join('');
 
 // Where to start: fuzzy areas next to known ones first (the next step from what they know), then new areas that
@@ -97,55 +85,31 @@ function report(repo, d, rated) {
   const out = [`# Areas of ${path.basename(repo.root)}`, '', d.summary, '', `Written at ${String(d.commit).slice(0, 10)}${d.commit !== repo.commit ? ` (this checkout is at ${repo.commit.slice(0, 10)}; rewrite the areas if the code moved)` : ''}.`, '',
     table(['area', 'what it does', 'where', 'start reading', ...(rated ? ['they said'] : [])], d.areas.map((a) => [a.name, a.does, a.paths.join(', '), a.start || '', ...(rated ? [RATINGS[ratings[a.id]] || 'not rated'] : [])])), ''];
   if (d.links?.length) out.push('How they connect: ' + d.links.map((l) => `${d.areas.find((a) => a.id === l.from).name} ${l.label} ${d.areas.find((a) => a.id === l.to).name}`).join('; ') + '.', '');
-  if (!rated) out.push(`Not rated by ${repo.learner()} yet: \`learn-code areas rate\` opens the page.`);
+  if (!rated) out.push(`Not rated by ${repo.learner()} yet: ask which areas they know, then \`learn-code areas rate --know <ids> --fuzzy <ids>\`.`);
   else {
     const s = startHere(d, ratings);
-    out.push(`Rated on ${rated.date}${rated.note ? `; their note: "${rated.note}"` : ''}.`, '');
+    out.push(`Rated on ${rated.date}.`, '');
     out.push(s.length ? 'Start here, in order:\n' + s.map((x, i) => `${i + 1}. ${x.name} (${x.why})`).join('\n') : 'They know every area: go deeper (a break-it drill, the why of the strangest code) rather than wider.');
   }
   return out.join('\n') + '\n';
 }
 
-// Serves the page on this machine only, waits for Done, and saves the ratings. Resolves with the saved entry.
-function rate(repo, d, prev, { open = true, timeoutMin = 30 } = {}) {
-  const p = loadProgress(repo);
-  const page = buildPage('areas', { repo: path.basename(repo.root), learner: p.data.learner, ...enrich(repo, d), commit: repo.commit.slice(0, 10), ratings: prev?.ratings || {}, ratingNames: RATINGS });
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      if (req.method === 'GET' && (req.url === '/' || req.url.startsWith('/?'))) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(page); }
-      if (req.method === 'POST' && req.url === '/save') {
-        let body = '';
-        req.on('data', (c) => { body += c; if (body.length > 1e5) req.destroy(); });
-        req.on('end', () => {
-          let got;
-          try { got = JSON.parse(body); } catch { res.writeHead(400); return res.end('bad json'); }
-          const ratings = Object.fromEntries(d.areas.map((a) => [a.id, RATINGS[got.ratings?.[a.id]] ? got.ratings[a.id] : 'unknown']));
-          const entry = { commit: repo.commit, date: today(), ratings, names: Object.fromEntries(d.areas.map((a) => [a.id, a.name])), note: String(got.note || '').slice(0, 500) };
-          p.data.areas = entry;
-          saveProgress(p);
-          res.writeHead(200, { 'content-type': 'application/json' });
-          res.end(JSON.stringify({ start: startHere(d, ratings) }));
-          clearTimeout(timer);
-          setTimeout(() => server.close(() => resolve(entry)), 200);
-        });
-        return;
-      }
-      res.writeHead(404);
-      res.end();
-    });
-    const timer = setTimeout(() => { server.close(); reject(new UsageError(`no answer from the page in ${timeoutMin} minutes; run learn-code areas rate again`)); }, timeoutMin * 60e3);
-    server.listen(0, '127.0.0.1', () => {
-      const url = `http://127.0.0.1:${server.address().port}/`;
-      console.log(`The areas page is at ${url}\nMark each area Know, Fuzzy or New to me, then press Done. Waiting...`);
-      if (open) openBrowser(url);
-    });
-  });
+// Comma-separated area ids, each one checked against the saved areas.
+function ids(d, s, flag) {
+  const known = new Set(d.areas.map((a) => a.id));
+  const out = (s || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const bad = out.filter((x) => !known.has(x));
+  if (bad.length) throw new UsageError(`--${flag}: no area ${bad.join(', ')}; the ids are ${[...known].join(', ')}`);
+  return out;
 }
 
 export async function areasCommand(argv) {
   const sub = ['set', 'rate'].includes(argv[0]) ? argv[0] : null;
   let o;
-  try { o = parseArgs({ args: sub ? argv.slice(1) : argv, strict: true, allowPositionals: true, options: { repo: { type: 'string' }, 'no-open': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } }); } catch (e) { throw new UsageError(e.message); }
+  try {
+    o = parseArgs({ args: sub ? argv.slice(1) : argv, strict: true, allowPositionals: true, options: {
+      repo: { type: 'string' }, know: { type: 'string' }, fuzzy: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+  } catch (e) { throw new UsageError(e.message); }
   if (o.values.help) return console.log(AREAS_USAGE);
   const repo = openRepo(o.values.repo || '.');
   if (sub === 'set') {
@@ -158,16 +122,21 @@ export async function areasCommand(argv) {
     const saved = { summary: d.summary.trim(), commit: repo.commit, written: today(), areas: d.areas.map(({ id, name, does, paths, start }) => ({ id, name, does, paths, ...(start ? { start } : {}) })), links: (d.links || []).map(({ from, to, label }) => ({ from, to, label })) };
     fs.mkdirSync(path.dirname(file(repo)), { recursive: true });
     fs.writeFileSync(file(repo), JSON.stringify(saved, null, 2) + '\n');
-    console.log(`Saved ${saved.areas.length} areas and ${saved.links.length} links to ${path.relative(process.cwd(), file(repo)) || file(repo)} (commit it for the team).\nNext: learn-code areas rate, so the learner marks what they know.`);
+    console.log(`Saved ${saved.areas.length} areas and ${saved.links.length} links to ${path.relative(process.cwd(), file(repo)) || file(repo)} (commit it for the team).\nNext: ask the learner which areas they know, then learn-code areas rate --know <ids> --fuzzy <ids>.`);
     return;
   }
   const d = loadAreas(repo);
   if (!d) throw new UsageError(`no areas for this repository yet. Read the code, write them as JSON, and save them with learn-code areas set <file>:\n\n${AREAS_USAGE}`);
-  const prev = loadProgress(repo).data.areas;
+  const p = loadProgress(repo);
   if (sub === 'rate') {
-    const entry = await rate(repo, d, prev, { open: !o.values['no-open'] });
-    process.stdout.write('\nSaved.\n\n' + report(repo, d, entry));
+    const know = ids(d, o.values.know, 'know'), fuzzy = ids(d, o.values.fuzzy, 'fuzzy');
+    const both = know.filter((x) => fuzzy.includes(x));
+    if (both.length) throw new UsageError(`${both.join(', ')} cannot be both known and fuzzy`);
+    const ratings = Object.fromEntries(d.areas.map((a) => [a.id, know.includes(a.id) ? 'know' : fuzzy.includes(a.id) ? 'fuzzy' : 'unknown']));
+    p.data.areas = { commit: repo.commit, date: today(), ratings, names: Object.fromEntries(d.areas.map((a) => [a.id, a.name])) };
+    saveProgress(p);
+    process.stdout.write('Saved.\n\n' + report(repo, d, p.data.areas));
     return;
   }
-  process.stdout.write(report(repo, d, prev));
+  process.stdout.write(report(repo, d, p.data.areas));
 }

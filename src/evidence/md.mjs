@@ -1,7 +1,7 @@
 // Compact markdown for evidence packs. The reader is often a small model, so output is plain, labelled and bounded:
 // every list says how many items it left out, and nothing is cut without saying so.
 
-export const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ').trim();
+const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ').trim();
 
 export function table(headers, rows) {
   if (!rows.length) return '';
