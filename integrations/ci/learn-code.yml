@@ -1,0 +1,73 @@
+# Example GitHub Actions workflow for the shared .learn-code/ folder. learn-code does not install this; copy it to
+# .github/workflows/learn-code.yml if your team wants it, and adjust.
+#
+#   - On pull requests: `learn-code bank check` flags bank questions whose lines the PR changed, so the author can
+#     rewrite them (`learn-code bank add --replace <id> ...`). It is non-blocking here; delete `continue-on-error` to
+#     make stale questions block merges.
+#   - Weekly, and by hand: rebuild .learn-code/map.md, record moved or stale questions in the bank, and open a pull
+#     request with the result. Nothing is pushed to the default branch directly.
+name: learn-code
+
+on:
+  pull_request:
+    paths-ignore: ['.learn-code/**']
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  # Where to install learn-code from: a git URL or a registry name your team uses.
+  LEARN_CODE_PACKAGE: git+https://github.com/YOUR-ORG/learn-code.git
+
+jobs:
+  bank-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install -g --ignore-scripts "$LEARN_CODE_PACKAGE"
+      - name: Questions this change makes stale
+        shell: bash  # with pipefail, so the check's exit code survives the tee
+        run: learn-code bank check | tee -a "$GITHUB_STEP_SUMMARY"
+
+  refresh:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # map reads a year of history; why and fence need it all
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install -g --ignore-scripts "$LEARN_CODE_PACKAGE"
+      - name: Rebuild the map and check the bank
+        env:
+          GH_TOKEN: ${{ github.token }}  # lets the map list reviewers
+        run: |
+          learn-code map --write > /dev/null
+          learn-code bank check --write | tee -a "$GITHUB_STEP_SUMMARY" || true
+      - name: Open a pull request when anything changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet -- .learn-code && exit 0
+          branch=learn-code/refresh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$branch"
+          git add .learn-code
+          git commit -m "Refresh .learn-code (map and question bank)"
+          git push --force origin "$branch"
+          gh pr view "$branch" > /dev/null 2>&1 || gh pr create --head "$branch" --title "Refresh .learn-code" \
+            --body "Rebuilt map.md and checked the question bank with learn-code. Stale questions are marked; rewrite them with \`learn-code bank add --replace <id> ...\`."

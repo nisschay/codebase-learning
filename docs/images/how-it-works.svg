@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect width="960" height="380" rx="16" fill="#F4EFE8"/>
+
+  <!-- the learner -->
+  <text x="40" y="52" font-size="13" font-weight="700" fill="#8A8478" letter-spacing="1.5">YOU ASK</text>
+  <rect x="40" y="68" width="220" height="64" rx="14" fill="#FFFFFF" stroke="#16181D" stroke-width="2"/>
+  <text x="58" y="96" font-size="15" fill="#16181D">"Why is this guard here?</text>
+  <text x="58" y="117" font-size="15" fill="#16181D">Can I delete it?"</text>
+
+  <text x="40" y="196" font-size="13" font-weight="700" fill="#8A8478" letter-spacing="1.5">YOU GET</text>
+  <rect x="40" y="212" width="220" height="132" rx="14" fill="#16181D"/>
+  <text x="58" y="242" font-size="14" fill="#FFFFFF">A question back first</text>
+  <text x="58" y="270" font-size="14" fill="#FFFFFF">Every claim with a</text>
+  <text x="58" y="289" font-size="14" fill="#F2652A" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">path:line</text>
+  <text x="58" y="317" font-size="14" fill="#FFFFFF">Real values, not guesses</text>
+
+  <!-- arrows to and from the agent -->
+  <path d="M268 100 H318" stroke="#2B48D6" stroke-width="3" fill="none"/>
+  <path d="M310 92 L320 100 L310 108" stroke="#2B48D6" stroke-width="3" fill="none" stroke-linejoin="round"/>
+  <path d="M318 278 H268" stroke="#2B48D6" stroke-width="3" fill="none"/>
+  <path d="M276 270 L266 278 L276 286" stroke="#2B48D6" stroke-width="3" fill="none" stroke-linejoin="round"/>
+
+  <!-- the agent -->
+  <text x="326" y="52" font-size="13" font-weight="700" fill="#8A8478" letter-spacing="1.5">YOUR CODING AGENT</text>
+  <rect x="326" y="68" width="270" height="276" rx="14" fill="#2B48D6"/>
+  <text x="346" y="104" font-size="20" font-weight="700" fill="#FFFFFF">+ the learn-code skill</text>
+  <text x="346" y="140" font-size="15" fill="#DCE2FF">Reads the code itself,</text>
+  <text x="346" y="160" font-size="15" fill="#DCE2FF">in any language</text>
+  <text x="346" y="198" font-size="15" fill="#DCE2FF">Asks you to predict</text>
+  <text x="346" y="218" font-size="15" fill="#DCE2FF">before it explains</text>
+  <text x="346" y="256" font-size="15" fill="#DCE2FF">Checks your answer</text>
+  <text x="346" y="276" font-size="15" fill="#DCE2FF">against a real run</text>
+  <text x="346" y="320" font-size="13" fill="#FFFFFF" opacity="0.8">Works in Claude Code, Codex and more</text>
+
+  <!-- arrow to the tools -->
+  <path d="M604 206 H644" stroke="#2B48D6" stroke-width="3" fill="none"/>
+  <path d="M636 198 L646 206 L636 214" stroke="#2B48D6" stroke-width="3" fill="none" stroke-linejoin="round"/>
+
+  <!-- the tools -->
+  <text x="652" y="52" font-size="13" font-weight="700" fill="#8A8478" letter-spacing="1.5">WHAT READING CAN'T SHOW</text>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+    <rect x="652" y="68" width="268" height="60" rx="12" fill="#FFFFFF"/>
+    <text x="670" y="94" font-size="15" font-weight="700" fill="#F2652A">learn-code why</text>
+    <rect x="652" y="140" width="268" height="60" rx="12" fill="#FFFFFF"/>
+    <text x="670" y="166" font-size="15" font-weight="700" fill="#F2652A">learn-code trace</text>
+    <rect x="652" y="212" width="268" height="60" rx="12" fill="#FFFFFF"/>
+    <text x="670" y="238" font-size="15" font-weight="700" fill="#F2652A">learn-code map</text>
+    <rect x="652" y="284" width="268" height="60" rx="12" fill="#FFFFFF"/>
+    <text x="670" y="310" font-size="15" font-weight="700" fill="#F2652A">bank · progress</text>
+  </g>
+  <text x="670" y="115" font-size="13" fill="#4A4740">commits, PRs, reviews behind a line</text>
+  <text x="670" y="187" font-size="13" fill="#4A4740">run the tests with a print or a deletion</text>
+  <text x="670" y="259" font-size="13" fill="#4A4740">guides, hot files, who knows what</text>
+  <text x="670" y="331" font-size="13" fill="#4A4740">questions and reviews across sessions</text>
+</svg>

@@ -1,0 +1,429 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="fonts/fonts.css" rel="stylesheet">
+<style>
+/* Transit map: the request is a train, files are stations, anything travelling back is a second line.
+   Everything is a pure function of time: init(storyboard) once, then renderAt(t) per frame. */
+:root{--paper:#F3EEE6;--paper2:#EAE3D7;--ink:#16181D;--mute:#7C766C;--line:#2445D6;--relay:#0E9F6E;--train:#FF6B1A;--code:#15171C;--codeink:#E7E3DA}
+*{box-sizing:border-box;margin:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--paper);color:var(--ink);font:500 24px/1.4 "IBM Plex Sans",system-ui,sans-serif}
+#stage{position:absolute;inset:0}
+.disp{font-family:Archivo,system-ui,sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.02}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
+#hdr{position:absolute;left:120px;top:36px;right:120px;display:flex;justify-content:space-between;gap:40px;font-size:20px;color:var(--mute);font-weight:500;white-space:nowrap}
+#hdr span:last-child{overflow:hidden;text-overflow:ellipsis}
+#map{position:absolute;left:0;top:0;width:1920px;height:320px}
+.slab{position:absolute;top:226px;width:200px;margin-left:-100px;text-align:center;font-size:20px;font-weight:600;line-height:1.2;color:var(--mute)}
+.slab.on{color:var(--ink)}
+#rule{position:absolute;left:120px;right:120px;top:318px;height:2px;background:var(--paper2)}
+.scene{position:absolute;inset:0;display:none}
+.title{position:absolute;left:120px;top:356px;width:700px;font-size:60px}
+.box{position:absolute;left:120px;top:500px;width:700px;height:420px}
+.code{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;position:absolute;left:880px;top:356px;width:920px;background:var(--code);color:var(--codeink);border-radius:18px;padding:22px 26px 26px;box-shadow:0 18px 40px rgba(22,24,29,.18)}
+.code .file{font-size:18px;color:#A9A396;margin-bottom:14px;display:flex;gap:12px;align-items:center;white-space:nowrap;overflow:hidden}
+.code .file b{color:var(--train);font-weight:600}
+.code .ln{display:grid;grid-template-columns:var(--gut,56px) 1fr;font-size:18px;line-height:28px;white-space:pre-wrap;word-break:break-word}
+.code .ln i{font-style:normal;color:#6E6A61;text-align:right;padding-right:16px}
+.code .ln.add{background:rgba(14,159,110,.20);box-shadow:inset 4px 0 0 #2BC48A}.code .ln.add i{color:#9BE3B8}
+.code .ln.del{background:rgba(220,70,55,.20);box-shadow:inset 4px 0 0 #F0715F}.code .ln.del i{color:#F6A99D}
+.code .file em{font-style:normal;font-size:15px;line-height:18px;font-weight:600;padding:1px 10px;border-radius:999px;background:#2E3340;color:#C9C3B6}
+.code .file em.add{background:#173D31;color:#9BE3B8}.code .file em.del{background:#46231F;color:#F6A99D}
+.code .gap{color:#6E6A61;font-size:18px;line-height:28px;padding-left:var(--gut,56px)}
+.code .kw{color:#7FA7FF}.code .st{color:#9BE3B8}.code .cm{color:#8E887C;font-style:italic}.code .fn{color:#FFB37A}
+#cap{position:absolute;left:160px;right:160px;bottom:44px;text-align:center;font-size:32px;font-weight:500;line-height:1.3;min-height:84px;display:flex;align-items:flex-end;justify-content:center}
+#cap span{background:var(--paper);padding:2px 10px;border-radius:6px}
+/* visuals */
+.row{position:absolute;left:0;width:700px;display:flex;align-items:center;gap:20px;padding:0 24px;border-radius:16px;background:#fff;box-shadow:0 2px 0 var(--paper2)}
+.row .tx{display:flex;flex-direction:column;min-width:0}
+.row .k{font-family:Archivo,sans-serif;font-weight:800;font-size:28px;line-height:1.1}
+.row .v{color:var(--mute);font-size:21px;line-height:1.3}
+.tick{width:40px;height:40px;border-radius:50%;background:var(--line);flex:none;position:relative}
+.tick.sm{width:30px;height:30px}.tick.sm::after{left:10px;top:5px;width:7px;height:14px;border-width:0 3px 3px 0}
+.tick::after{content:"";position:absolute;left:14px;top:8px;width:9px;height:18px;border-right:4px solid #fff;border-bottom:4px solid #fff;transform:rotate(45deg)}
+.num{width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--paper);flex:none;display:grid;place-items:center;font:800 22px Archivo,sans-serif}
+.chip{position:absolute;left:0;display:inline-flex;align-items:center;gap:10px;padding:8px 18px;border-radius:999px;font-size:22px;font-weight:600;background:#fff;border:2px solid var(--ink);white-space:nowrap}
+.chip.mono{font-size:20px}
+.pill{display:inline-block;padding:4px 14px;border-radius:999px;font-size:20px;font-weight:600;white-space:nowrap}
+.p-old{background:#FFE6D6;color:#B4470C}.p-new{background:#E3E8FB;color:var(--line)}.p-bad{background:#FBE0DE;color:#B42318}
+.tbl{position:absolute;left:0;width:700px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 0 var(--paper2)}
+.tbl .th,.tbl .tr{display:grid;padding:14px 22px;gap:16px;align-items:center}
+.tbl .th{background:var(--ink);color:var(--paper);font-size:18px;font-weight:600}
+.tbl .tr{font-size:22px;border-top:2px solid var(--paper2)}
+.node{position:absolute;top:40px;min-height:96px;display:grid;place-items:center;border-radius:18px;padding:16px 14px;font-weight:600;font-size:22px;line-height:1.2;text-align:center;background:#fff;border:3px solid var(--ink)}
+.node.first{background:var(--train);border-color:var(--train);color:#fff}
+.nnote{position:absolute;top:160px;font-size:18px;line-height:1.3;color:var(--mute);text-align:center}
+.frame{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:6px;background:var(--train)}
+.sse{position:absolute;left:0;width:700px;font-size:21px;line-height:34px;background:var(--code);color:var(--codeink);border-radius:16px;padding:18px 22px;white-space:pre}
+.qcard{position:absolute;left:1000px;top:-144px;width:680px;background:#fff;border-radius:22px;padding:34px 38px;box-shadow:0 2px 0 var(--paper2)}
+.qcard .lab{font-size:20px;font-weight:600;color:var(--train);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
+.qcard .q{font-family:Archivo,sans-serif;font-weight:600;font-size:40px;line-height:1.2}
+.tour{position:absolute;left:760px;top:-144px;width:920px;background:#fff;border-radius:18px;padding:26px 30px;box-shadow:0 2px 0 var(--paper2)}
+.side{position:absolute;left:760px;top:-144px;width:920px;background:#fff;border-radius:22px;padding:34px 40px;box-shadow:0 2px 0 var(--paper2)}
+.side .lab{font-size:20px;font-weight:600;color:var(--train);text-transform:uppercase;letter-spacing:.08em;margin-bottom:14px}
+.side .big{font-family:Archivo,sans-serif;font-weight:600;font-size:42px;line-height:1.22}
+.ring{position:absolute;right:36px;bottom:30px;width:64px;height:64px}
+.ans{margin-top:26px;display:inline-flex;gap:12px;align-items:center;padding:10px 20px;border-radius:14px;background:#DDF3EA;color:#0B6B4B;font-size:26px;font-weight:600}
+.letter{width:40px;height:40px;border-radius:12px;border:3px solid var(--ink);flex:none;display:grid;place-items:center;font:800 20px Archivo,sans-serif}
+.cmp{position:absolute;top:0;width:340px;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 2px 0 var(--paper2)}
+.cmp .hd{padding:14px 20px;font-size:20px;font-weight:600}
+.cmp .cl{padding:0 20px;display:flex;align-items:center;font-size:21px;line-height:1.25;border-top:2px solid var(--paper2)}
+.chno{position:absolute;left:0;top:-10px;font-family:Archivo,sans-serif;font-weight:800;font-size:220px;line-height:1;color:var(--line);letter-spacing:-.04em}
+.tour .tr{display:grid;grid-template-columns:40px 330px 1fr;gap:12px;padding:9px 0;border-top:2px solid var(--paper);font-size:22px;align-items:baseline}
+</style></head>
+<body><div id="stage">
+  <div id="hdr"><span class="mono" id="hdrL"></span><span id="hdrR"></span></div>
+  <svg id="map" viewBox="0 0 1920 320"></svg>
+  <div id="labels"></div>
+  <div id="rule"></div>
+  <div id="scenes"></div>
+  <div id="cap"><span></span></div>
+</div>
+<script>
+{
+const Y = 170, X0 = 140, X1 = 1780, LINE = '#2445D6', RELAY = '#0E9F6E', TRAIN = '#FF6B1A', PAPER = '#F3EEE6';
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const eo = x => 1 - Math.pow(1 - x, 3);
+const eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const eob = (x, s = 1.6) => 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2);
+const lerp = (a, b, p) => a + (b - a) * p;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const h = s => { const d = document.createElement('div'); d.innerHTML = s.trim(); return d.firstElementChild; };
+const show = (el, p, dy = 24) => { el.style.opacity = p; el.style.transform = 'translateY(' + ((1 - p) * dy).toFixed(1) + 'px)'; };
+const looksLikeCode = s => /[\/_(){}=]|[A-Za-z_]\.[A-Za-z_]|^(GET|POST|PUT|PATCH|DELETE) |^[a-z]+[A-Z]/.test(s);
+const WAITING = /^(pending|queued|waiting|draft|new|open|processing|in progress|streaming)$/i;
+const BAD = /^(failed|failure|error|errored|rejected|cancelled|canceled|expired|timed out|dead)$/i;
+const pillClass = (t) => BAD.test(t) ? 'p-bad' : WAITING.test(t) ? 'p-old' : 'p-new';
+
+/* ---- syntax colours, by file extension ---- */
+const KW = {
+  py: 'async await def return if not or and in for while try except finally raise class None True False with as lambda is else elif from import yield pass',
+  js: 'async await function return if else for while try catch finally throw class new const let var import export from default null undefined true false this of in yield',
+  go: 'func return if else for range go defer select case switch type struct interface package import var const nil true false chan map',
+  kt: 'fun return if else for while try catch finally throw class object val var import package null true false suspend when is in as override data private public internal protected open abstract sealed companion lateinit const inline this super interface enum new static final void',
+  sw: 'func return if else guard for while repeat do try catch throw throws rethrows class struct enum protocol extension let var import nil true false async await actor self Self private public internal fileprivate open static final override init deinit in is as some any switch case default where defer',
+};
+const LANG = {py: 'py', js: 'js', mjs: 'js', ts: 'js', tsx: 'js', jsx: 'js', go: 'go', kt: 'kt', kts: 'kt', java: 'kt', swift: 'sw', dart: 'js'};
+const reCache = {};
+// Prose (notes, logs, docs) keeps plain text: only `code spans` and headings stand out.
+const PROSE = /\.(md|txt|log|rst|csv)$|^[^.]+$/i;
+function prose(raw) {
+  if (/^\s*#{1,6}\s/.test(raw)) return '<span style="color:#F2EDE4;font-weight:700">' + esc(raw) + '</span>';
+  return raw.split(/(`[^`]+`)/).map((p, k) => k % 2 ? '<span class="st">' + esc(p.slice(1, -1)) + '</span>' : esc(p)).join('');
+}
+function hi(raw, file) {
+  if (PROSE.test(file.split('/').pop())) return prose(raw);
+  const lang = LANG[file.split('.').pop()] || 'js';
+  const re = reCache[lang] ??= new RegExp('(' + (lang === 'py' ? '#' : '\\/\\/') + '.*$)|("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|`[^`]*`)|\\b(' + KW[lang].split(' ').join('|') + ')\\b|\\.([A-Za-z_]\\w*)(?=\\()', 'g');
+  re.lastIndex = 0;
+  let out = '', last = 0, m;
+  while ((m = re.exec(raw))) {
+    out += esc(raw.slice(last, m.index));
+    if (m[1]) out += '<span class="cm">' + esc(m[1]) + '</span>';
+    else if (m[2]) out += '<span class="st">' + esc(m[2]) + '</span>';
+    else if (m[3]) out += '<span class="kw">' + m[3] + '</span>';
+    else out += '.<span class="fn">' + esc(m[4]) + '</span>';
+    last = re.lastIndex;
+  }
+  return out + esc(raw.slice(last));
+}
+
+let SB, ST = [], SX = {}, scenes = [], cur = -1;
+
+/* ---- the map ---- */
+function buildMap() {
+  ST = SB.stations.map((s, n) => ({...s, x: SB.stations.length === 1 ? X0 : lerp(X0, X1, n / (SB.stations.length - 1))}));
+  SX = Object.fromEntries(ST.map(s => [s.id, s.x]));
+  const b = SB.branch;
+  let svg = '';
+  if (b) {
+    const a = SX[b.from], c = SX[b.to];
+    svg += '<path id="relay" d="M' + a + ' ' + Y + ' C' + a + ' 40 ' + c + ' 40 ' + c + ' ' + Y + '" fill="none" stroke="' + RELAY + '" stroke-width="8" stroke-linecap="round" stroke-dasharray="4 18"/>' +
+      '<text id="relayLab" x="' + ((a + c) / 2) + '" y="122" text-anchor="middle" font-family="IBM Plex Sans" font-weight="600" font-size="20" fill="' + RELAY + '">' + esc(b.label) + '</text>';
+  }
+  svg += '<path id="main" d="M' + X0 + ' ' + Y + ' H' + ST[ST.length - 1].x + '" fill="none" stroke="' + LINE + '" stroke-width="12" stroke-linecap="round" pathLength="1" stroke-dasharray="1"/>' +
+    ST.map(s => '<circle class="st" cx="' + s.x + '" cy="' + Y + '" r="17" fill="' + PAPER + '" stroke="' + LINE + '" stroke-width="7"/>').join('') +
+    '<circle id="train" r="15" cy="' + Y + '" fill="' + TRAIN + '" stroke="' + PAPER + '" stroke-width="5"/>' +
+    '<circle id="ping" r="15" cy="' + Y + '" fill="none" stroke="' + TRAIN + '" stroke-width="4"/>';
+  document.getElementById('map').innerHTML = svg;
+  document.getElementById('labels').innerHTML = ST.map(s => '<div class="slab" style="left:' + s.x + 'px">' + esc(s.label) + '</div>').join('');
+}
+const stopOf = (i) => { const sc = scenes[i]; return sc.station ? ST.findIndex(s => s.id === sc.station) : (i === 0 ? 0 : ST.length - 1); };
+function renderMap(i, lt, t) {
+  const ti = stopOf(i), pi = i > 0 ? stopOf(i - 1) : 0, last = i === scenes.length - 1;
+  const tx = lerp(ST[pi].x, ST[ti].x, eio(seg(lt, 0.1, 1.2)));
+  const train = document.getElementById('train'), ping = document.getElementById('ping');
+  train.setAttribute('cx', tx.toFixed(1)); ping.setAttribute('cx', tx.toFixed(1));
+  const k = (t * 0.8) % 1;
+  ping.setAttribute('r', (15 + k * 22).toFixed(1)); ping.style.opacity = (1 - k) * 0.8;
+  document.getElementById('main').setAttribute('stroke-dashoffset', (1 - (i === 0 ? eio(seg(lt, 0.2, 2.2)) : 1)).toFixed(3));
+  const appear = n => i === 0 ? seg(lt, 0.3 + n * 1.8 / ST.length, 0.6 + n * 1.8 / ST.length) : 1;
+  document.querySelectorAll('#map .st').forEach((c, n) => { c.style.opacity = appear(n); c.setAttribute('fill', n < ti || last ? LINE : PAPER); c.setAttribute('r', n === ti ? 21 : 17); });
+  document.querySelectorAll('.slab').forEach((l, n) => { l.classList.toggle('on', n === ti); l.style.opacity = appear(n); });
+  const relay = document.getElementById('relay');
+  if (relay) {
+    const on = ti >= ST.findIndex(s => s.id === SB.branch.from) && i > 0 ? 1 : 0;
+    relay.style.opacity = on; relay.setAttribute('stroke-dashoffset', (t * 40).toFixed(1));
+    document.getElementById('relayLab').style.opacity = on;
+  }
+}
+
+/* ---- code card ---- */
+// Pull request excerpts carry a tag (#643, before, unchanged) and mark the lines the change added or removed.
+// The folder after the file name, shortened in the middle when it would run off the card (Android and iOS paths are
+// long): the first two folders, an ellipsis, and as many of the last folders as fit.
+function shortDir(dir, max) {
+  if (dir.length <= max) return dir;
+  const parts = dir.split('/').filter(Boolean), head = parts.slice(0, 2).join('/') + '/…/';
+  let tail = '';
+  for (let i = parts.length - 1; i >= 2; i--) { const t = parts[i] + '/' + tail; if (head.length + t.length > max) break; tail = t; }
+  return head.length + tail.length <= max ? head + tail : '…/' + tail;
+}
+const CARD_CHARS = 80; // characters of 18px mono that fit across the code card's header
+const fileHead = (ex, style) => {
+  const tag = ex.tag ? esc(ex.tag + (ex.created ? ' · new file' : '')) : '';
+  const name = ex.file.split('/').pop() + ':' + ex.start;
+  const dir = ex.file.includes('/') ? ex.file.replace(/\/?[^/]+$/, '/') : '';
+  return '<div class="file"' + (style || '') + '>' + (tag ? '<em class="' + (ex.kind || '') + '">' + tag + '</em>' : '') +
+    '<b>' + esc(name) + '</b><span>' + esc(shortDir(dir, CARD_CHARS - name.length - 2 - (tag ? tag.length + 4 : 0))) + '</span></div>';
+};
+// A wrapped line continues two characters in from where its code starts, so wrapping never looks like a dedent.
+const hang = (l) => { const n = Math.min(l.length - l.trimStart().length + 2, 24); return ' style="padding-left:' + n + 'ch;text-indent:-' + n + 'ch"'; };
+function codeCard(sc) {
+  if (!sc.excerpt || !sc.excerpt.length) return null;
+  const parts = sc.excerpt.map((ex, n) => {
+    const same = n > 0 && sc.excerpt[n - 1].file === ex.file && sc.excerpt[n - 1].tag === ex.tag;
+    const head = same ? '<div class="gap">⋮</div>' : (n > 0 ? fileHead(ex, ' style="margin-top:16px"') : '');
+    return head + ex.lines.map((l, k) => '<div class="ln' + (ex.marks && ex.marks[k] && !ex.created ? ' ' + ex.kind : '') + '"><i>' + (ex.start + k) + '</i><span' + hang(l) + '>' + hi(l, ex.file) + '</span></div>').join('');
+  }).join('');
+  // Line numbers past 999 need a wider gutter, or they wrap.
+  const digits = String(Math.max(...sc.excerpt.map(e => e.start + e.lines.length - 1))).length;
+  return h('<div class="code" style="--gut:' + Math.max(56, 16 + digits * 12) + 'px">' + fileHead(sc.excerpt[0]) + parts + '</div>');
+}
+
+/* ---- visuals: build(box, visual, scene) returns draw(lt, f), f = fraction of the narration spoken ---- */
+// A cue is a phrase from `say`; it fires slightly before the voice reaches it. Missing cues fall back to even spacing.
+const cueAt = (sc, cue, dflt) => { if (cue) { const i = sc.say.toLowerCase().indexOf(cue.toLowerCase()); if (i >= 0) return Math.max(0.02, (i / sc.say.length) * (sc.sayEnd || 1) - 0.02); } return dflt * (sc.sayEnd || 1); };
+const spread = (n, k, a = 0.12, b = 0.8) => a + (b - a) * (k / Math.max(1, n));
+const chipHtml = (text, top, cls = '') => '<div class="chip v-chip ' + cls + (looksLikeCode(text) ? ' mono' : '') + '" style="top:' + top + 'px">' + esc(text) + '</div>';
+
+function rows(box, v, sc, marker, colors) {
+  const items = v.items || [];
+  let top = 0, html = '';
+  if (v.chip) { html += chipHtml(v.chip, 0); top = 74; }
+  const n = items.length, gap = 14, rh = Math.min(100, (420 - top - gap * (n - 1)) / Math.max(1, n));
+  html += items.map((it, k) => '<div class="row v-row" style="top:' + (top + k * (rh + gap)) + 'px;height:' + rh + 'px' + (colors ? ';border-left:10px solid ' + colors[k % colors.length] : '') + '">' + marker(k) +
+    '<div class="tx"><span class="k">' + esc(it.label) + '</span>' + (it.note ? '<span class="v' + (looksLikeCode(it.note) ? ' mono' : '') + '"' + (looksLikeCode(it.note) ? ' style="font-size:19px"' : '') + '>' + esc(it.note) + '</span>' : '') + '</div></div>').join('');
+  box.innerHTML = html;
+  const chip = box.querySelector('.v-chip'), rs = [...box.querySelectorAll('.v-row')];
+  const cc = cueAt(sc, v.chipCue, 0.02), at = items.map((it, k) => cueAt(sc, it.cue, spread(n, k)));
+  return (lt, f) => { if (chip) show(chip, eo(seg(f, cc, cc + 0.08))); rs.forEach((r, k) => show(r, eo(seg(f, at[k], at[k] + 0.08)))); };
+}
+const V = {};
+V.checklist = (box, v, sc) => rows(box, v, sc, () => '<span class="tick"></span>');
+V.steps = (box, v, sc) => rows(box, v, sc, k => '<span class="num">' + (k + 1) + '</span>');
+V.summary = (box, v, sc) => {
+  const draw = rows(box, {...v, chip: null}, sc, () => '', [LINE, TRAIN, RELAY]);
+  // One row per scene, naming the first file it brings in; long tours keep the first 8 and count the files left.
+  const seen = new Set(), all = [];
+  scenes.forEach(x => { const fresh = (x.excerpt || []).filter(e => !seen.has(e.file)); fresh.forEach(e => seen.add(e.file)); if (fresh.length) all.push([x.title, fresh[0].file.split('/').pop() + ':' + fresh[0].start]); });
+  const tour = all.slice(0, 8);
+  if (all.length > 8) tour.push(['', 'and more, ' + seen.size + ' files in all']);
+  box.insertAdjacentHTML('beforeend', '<div class="tour"><div class="disp" style="font-size:30px;margin-bottom:12px">Files on this tour</div>' +
+    tour.map((r, n) => '<div class="tr"><span style="color:' + LINE + ';font-weight:600">' + (r[0] ? n + 1 : '') + '</span><span style="font-weight:600">' + esc(r[0]) + '</span><span class="mono" style="font-size:20px;color:#7C766C">' + esc(r[1]) + '</span></div>').join('') + '</div>');
+  const tb = box.querySelector('.tour'), trs = [...tb.querySelectorAll('.tr')];
+  return (lt, f) => { draw(lt, f); show(tb, eo(seg(lt, 0.3, 1))); trs.forEach((r, n) => show(r, eo(seg(lt, 0.6 + n * 0.12, 0.9 + n * 0.12)), 10)); };
+};
+V.title = (box, v, sc) => {
+  const nFiles = new Set(SB.scenes.flatMap(x => (x.code || []).map(c => c.file))).size, nStops = SB.scenes.filter(x => x.station).length;
+  box.innerHTML = '<div class="chip v-c" style="top:84px">' + nStops + ' stops · ' + nFiles + ' files</div>' +
+    '<div class="qcard"><div class="lab">The question</div><div class="q">' + esc(SB.question) + '</div></div>';
+  const c = box.querySelector('.v-c'), q = box.querySelector('.qcard');
+  return (lt, f) => { show(c, eo(seg(lt, 0.8, 1.4))); show(q, eo(seg(lt, 0.4, 1.2)), 40); };
+};
+V.table = (box, v, sc) => {
+  const cols = v.columns || [], n = cols.length, top = v.chip ? 74 : 0;
+  const tpl = n === 3 ? '0.8fr 1.6fr 1fr' : '1fr '.repeat(n).trim();
+  // The last column is pills when every value in it is short; one column never mixes pills and plain text.
+  const pills = n > 1 && (v.rows || []).length && (v.rows || []).every((r) => String(r[n - 1] ?? '').split(/\s+/).length <= 3 && String(r[n - 1] ?? '').length <= 22);
+  const cell = (c, k) => k === n - 1 && pills ? '<span><span class="pill ' + pillClass(c) + '">' + esc(c) + '</span></span>' : '<span>' + esc(c) + '</span>';
+  box.innerHTML = (v.chip ? chipHtml(v.chip, 0) : '') + '<div class="tbl v-t" style="top:' + top + 'px"><div class="th mono" style="grid-template-columns:' + tpl + '">' + cols.map(c => '<span>' + esc(c) + '</span>').join('') + '</div>' +
+    (v.rows || []).map(r => '<div class="tr v-r" style="grid-template-columns:' + tpl + '">' + r.map(cell).join('') + '</div>').join('') + '</div>';
+  const chip = box.querySelector('.v-chip'), t = box.querySelector('.v-t'), rs = [...box.querySelectorAll('.v-r')];
+  const cc = cueAt(sc, v.chipCue, 0.02), at = rs.map((_, k) => cueAt(sc, (v.rowCues || [])[k], spread(rs.length, k, 0.3)));
+  const t0 = Math.max(0, Math.min(...at, 0.5) - 0.08);
+  return (lt, f) => { if (chip) show(chip, eo(seg(f, cc, cc + 0.08))); show(t, eo(seg(f, t0, t0 + 0.07))); rs.forEach((r, k) => show(r, eo(seg(f, at[k], at[k] + 0.08)), 10)); };
+};
+V.flow = (box, v, sc) => {
+  const items = v.items || [], n = items.length, gap = 70, w = (700 - gap * (n - 1)) / n, cy = 88;
+  const xs = items.map((_, k) => k * (w + gap));
+  let html = '<svg style="position:absolute;left:0;top:0;width:700px;height:420px;overflow:visible" viewBox="0 0 700 420">' +
+    items.slice(1).map((_, k) => '<path class="v-ln" d="M' + (xs[k] + w) + ' ' + cy + ' H' + xs[k + 1] + '" stroke="#16181D" stroke-width="4" stroke-dasharray="10 10"/>').join('') + '</svg>';
+  html += '<div class="v-q">' + Array.from({length: 7}, () => '<div class="frame"></div>').join('') + '</div>';
+  html += items.map((it, k) => '<div class="node v-n' + (k === 0 ? ' first' : '') + '" style="left:' + xs[k] + 'px;width:' + w + 'px">' + esc(it.label) + '</div>' +
+    '<div class="nnote v-nn" style="left:' + (xs[k] - gap / 2 + 4) + 'px;width:' + (w + gap - 8) + 'px">' + esc(it.note || '') + '</div>').join('');
+  if (v.chip) html += chipHtml(v.chip, 330);
+  box.innerHTML = html;
+  const ns = [...box.querySelectorAll('.v-n')], nn = [...box.querySelectorAll('.v-nn')], ls = [...box.querySelectorAll('.v-ln')], fr = [...box.querySelectorAll('.frame')], chip = box.querySelector('.v-chip');
+  const at = items.map((it, k) => cueAt(sc, it.cue, spread(n, k, 0.08, 0.5)));
+  const dk = v.drop ? v.drop - 1 : -1, dropAt = dk >= 0 ? cueAt(sc, v.dropCue, 0.6) : 2, cc = cueAt(sc, v.chipCue, 0.85);
+  const flowAt = Math.max(...at) + 0.04;
+  return (lt, f) => {
+    const gone = seg(f, dropAt, dropAt + 0.06);
+    ns.forEach((e, k) => { show(e, eo(seg(f, at[k], at[k] + 0.08)), 16); if (k === dk) { e.style.opacity = eo(seg(f, at[k], at[k] + 0.08)) * (1 - gone * 0.65); e.style.borderStyle = gone > 0.5 ? 'dashed' : 'solid'; } });
+    nn.forEach((e, k) => show(e, eo(seg(f, at[k] + 0.03, at[k] + 0.11)), 10));
+    ls.forEach((e, k) => { e.style.opacity = eo(seg(f, at[k + 1], at[k + 1] + 0.08)) * (k + 1 === dk ? 1 - gone * 0.8 : 1); e.setAttribute('stroke-dashoffset', (-lt * 30).toFixed(1)); });
+    // Messages travel left to right; when an end node drops out they stop short of it.
+    const startX = gone > 0 && dk === 0 ? xs[1] + w / 2 : w / 2, endX = gone > 0 && dk === n - 1 ? xs[n - 2] + w / 2 : xs[n - 1] + w / 2;
+    fr.forEach((e, k) => { const q = (lt * 0.45 + k / fr.length) % 1, x = lerp(startX, endX, q); e.style.transform = 'translate(' + (x - 12).toFixed(1) + 'px,' + (cy - 12) + 'px)'; e.style.opacity = eo(seg(f, flowAt, flowAt + 0.06)) * Math.min(1, q * 8, (1 - q) * 8); });
+    if (chip) show(chip, eo(seg(f, cc, cc + 0.08)));
+  };
+};
+V.status = (box, v, sc) => {
+  const items = v.items || [];
+  box.innerHTML = '<div class="row v-s" style="top:0;height:96px"><div class="tx"><span class="k">' + esc(v.subject || '') + '</span></div><span style="flex:1"></span>' +
+    '<span class="pill ' + pillClass(v.from || '') + ' v-p1">' + esc(v.from || '') + '</span><span class="pill ' + (pillClass(v.to || '') === 'p-old' ? 'p-new' : pillClass(v.to || '')) + ' v-p2" style="position:absolute;right:24px">' + esc(v.to || '') + '</span></div>' +
+    items.map((it, k) => '<div class="row v-row" style="top:' + (112 + k * 106) + 'px;height:94px"><span class="tick" style="background:#16181D"></span><div class="tx"><span class="k" style="font-size:25px">' + esc(it.label) + '</span>' + (it.note ? '<span class="v">' + esc(it.note) + '</span>' : '') + '</div></div>').join('') +
+    (v.chip ? chipHtml(v.chip, 112 + items.length * 106 + 8) : '');
+  const s = box.querySelector('.v-s'), p1 = box.querySelector('.v-p1'), p2 = box.querySelector('.v-p2'), rs = [...box.querySelectorAll('.v-row')], chip = box.querySelector('.v-chip');
+  const ch = cueAt(sc, v.changeCue, 0.25), at = items.map((it, k) => cueAt(sc, it.cue, spread(items.length, k, 0.4))), cc = cueAt(sc, v.chipCue, 0.85);
+  return (lt, f) => { show(s, eo(seg(f, 0, 0.08))); const m = seg(f, ch, ch + 0.07); p1.style.opacity = 1 - m; p2.style.opacity = m; p2.style.transform = 'scale(' + lerp(0.7, 1, eob(m)).toFixed(3) + ')';
+    rs.forEach((r, k) => show(r, eo(seg(f, at[k], at[k] + 0.08)))); if (chip) show(chip, eo(seg(f, cc, cc + 0.08))); };
+};
+V.stream = (box, v, sc) => {
+  const items = v.items || [], lines = v.lines || [];
+  box.innerHTML = (items.length ? '<div style="position:absolute;left:0;top:0;width:700px;display:flex;flex-wrap:wrap;gap:12px">' + items.map(it => '<span class="chip v-t' + (looksLikeCode(it.label) ? ' mono' : '') + '" style="position:static">' + esc(it.label) + '</span>').join('') + '</div>' : '') +
+    '<div class="sse mono v-b" style="top:' + (items.length ? 110 : 0) + 'px">' + lines.map(l => '<div class="v-f">' + esc(l) + '</div>').join('') + '</div>';
+  const ts = [...box.querySelectorAll('.v-t')], fs = [...box.querySelectorAll('.v-f')], b = box.querySelector('.v-b');
+  const la = cueAt(sc, v.linesCue, items.length ? 0.6 : 0.15), at = items.map((it, k) => cueAt(sc, it.cue, spread(items.length, k, 0.15, Math.max(0.2, la - 0.1))));
+  const step = Math.min(0.06, (0.95 - la) / Math.max(1, fs.length));
+  return (lt, f) => {
+    ts.forEach((t, k) => { show(t, eo(seg(f, at[k], at[k] + 0.06)), 12); const lit = f > at[k] && f < la; t.style.background = lit ? TRAIN : '#fff'; t.style.color = lit ? '#fff' : '#16181D'; t.style.borderColor = lit ? TRAIN : '#16181D'; });
+    show(b, eo(seg(f, la - 0.04, la + 0.03))); fs.forEach((l, k) => show(l, eo(seg(f, la + k * step, la + k * step + 0.04)), 10));
+  };
+};
+
+V.compare = (box, v, sc) => {
+  const rows = v.rows || [], n = rows.length, rh = Math.min(92, (420 - 58) / Math.max(1, n));
+  const card = (side, k) => '<div class="cmp v-c' + k + '" style="left:' + (k * 360) + 'px"><div class="hd" style="' + (k ? 'background:#2445D6;color:#fff' : 'background:#EAE3D7;color:#7C766C') + '">' + esc((v.columns || [])[k] || '') + '</div>' +
+    rows.map(r => '<div class="cl v-r' + k + '" style="height:' + rh + 'px' + (k ? '' : ';color:#7C766C') + '">' + esc(r[k] || '') + '</div>').join('') + '</div>';
+  box.innerHTML = card(0, 0) + card(1, 1);
+  const c0 = box.querySelector('.v-c0'), c1 = box.querySelector('.v-c1'), r0 = [...box.querySelectorAll('.v-r0')], r1 = [...box.querySelectorAll('.v-r1')];
+  const at = rows.map((_, k) => cueAt(sc, (v.rowCues || [])[k], spread(n, k, 0.15)));
+  return (lt, f) => { show(c0, eo(seg(f, 0, 0.06))); show(c1, eo(seg(f, 0.02, 0.08))); r0.forEach((r, k) => show(r, eo(seg(f, at[k], at[k] + 0.06)), 10)); r1.forEach((r, k) => show(r, eo(seg(f, at[k] + 0.03, at[k] + 0.09)), 10)); };
+};
+V.question = (box, v, sc) => {
+  const items = v.items || [], quiz = items.length > 0, good = (v.correct || 0) - 1;
+  const C = 2 * Math.PI * 26;
+  box.innerHTML = items.map((it, k) => '<div class="row v-o" style="top:' + (k * 106) + 'px;height:92px"><span class="letter">' + 'ABCD'[k] + '</span><div class="tx"><span class="k" style="font-size:26px">' + esc(it.label) + '</span></div></div>').join('') +
+    (quiz ? '' : '<div class="v-think" style="position:absolute;left:0;top:0;font:800 200px/1 Archivo,sans-serif;color:#FF6B1A">?</div>') +
+    '<div class="side v-card"><div class="lab">' + (quiz ? 'Quick check' : 'Think about it') + '</div><div class="big">' + esc(v.prompt || '') + '</div>' +
+    (v.answer ? '<div class="ans v-ans"><span class="tick sm" style="background:#0E9F6E"></span>' + esc(v.answer) + '</div>' : '') +
+    '<svg class="ring v-ring" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#EAE3D7" stroke-width="7"/><circle class="v-arc" cx="32" cy="32" r="26" fill="none" stroke="#FF6B1A" stroke-width="7" stroke-linecap="round" transform="rotate(-90 32 32)" stroke-dasharray="' + C.toFixed(1) + '"/></svg></div>';
+  const card = box.querySelector('.v-card'), os = [...box.querySelectorAll('.v-o')], ans = box.querySelector('.v-ans'), ring = box.querySelector('.v-ring'), arc = box.querySelector('.v-arc'), think = box.querySelector('.v-think');
+  const se = sc.sayEnd || 0.5, ra = sc.revealAt || 0.6, at = items.map((it, k) => cueAt(sc, it.label && it.cue, spread(items.length, k, 0.3, 0.9)));
+  return (lt, f) => {
+    show(card, eo(seg(lt, 0.2, 0.8)), 30);
+    const rev = seg(f, ra, ra + 0.03), wait = seg(f, se, ra);
+    os.forEach((o, k) => { show(o, eo(seg(f, at[k], at[k] + 0.06))); if (rev > 0) { o.style.opacity = k === good ? 1 : 1 - 0.55 * rev; o.style.background = k === good ? 'rgb(' + Math.round(lerp(255, 221, rev)) + ',' + Math.round(lerp(255, 243, rev)) + ',' + Math.round(lerp(255, 234, rev)) + ')' : '#fff'; } else o.style.background = '#fff'; });
+    if (think) { think.style.opacity = eo(seg(f, 0.1, 0.3)) * (1 - rev); think.style.transform = 'scale(' + (1 + 0.04 * Math.sin(lt * 4) * (wait > 0 && wait < 1 ? 1 : 0)).toFixed(3) + ')'; }
+    ring.style.opacity = f >= se && rev === 0 ? 1 : 0; arc.setAttribute('stroke-dashoffset', (C * wait).toFixed(1));
+    if (ans) show(ans, eo(rev), 12);
+  };
+};
+V.chapter = (box, v, sc) => {
+  const items = v.items || [];
+  box.innerHTML = '<div class="chno v-no">' + String(sc.chapterNo || 1).padStart(2, '0') + '</div>' +
+    '<div class="side v-card"><div class="lab">In this chapter</div>' + items.map((it, k) => '<div class="v-i" style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-top:' + (k ? '2px solid #F3EEE6' : '0') + '"><span style="font:800 26px Archivo,sans-serif;color:#2445D6">' + (k + 1) + '</span><span style="font-size:30px;font-weight:600">' + esc(it.label) + '</span></div>').join('') + '</div>';
+  const no = box.querySelector('.v-no'), card = box.querySelector('.v-card'), is = [...box.querySelectorAll('.v-i')];
+  return (lt, f) => { show(no, eo(seg(lt, 0.1, 0.7)), 40); show(card, eo(seg(lt, 0.3, 0.9)), 30); is.forEach((e, k) => show(e, eo(seg(lt, 0.6 + k * 0.25, 1.0 + k * 0.25)), 10)); };
+};
+
+/* ---- init + render ---- */
+window.init = (data) => {
+  SB = data; cur = -1;
+  document.getElementById('hdrL').textContent = SB.repo + ' · ' + (SB.label || (SB.prs ? 'pull request' + (SB.prs.length > 1 ? 's ' : ' ') + SB.prs.map(p => '#' + p.number).join(' → ') : (SB.commit.startsWith(SB.ref) ? SB.commit.slice(0, 8) : SB.ref + ' @ ' + SB.commit.slice(0, 8))));
+  document.getElementById('hdrR').textContent = SB.title;
+  buildMap();
+  const host = document.getElementById('scenes'); host.innerHTML = '';
+  let at = 0;
+  let chNo = 0;
+  scenes = SB.scenes.map((sc) => { if (sc.visual && sc.visual.kind === 'chapter') chNo++; const o = {...sc, start: at, chapterNo: chNo}; at += sc.dur; return o; });
+  scenes.forEach((o, n) => {
+    const el = h('<div class="scene"><h1 class="title disp"></h1><div class="box"></div></div>');
+    const ti = el.querySelector('.title');
+    ti.textContent = o.title;
+    if (n === 0) { ti.style.fontSize = '84px'; ti.style.width = '940px'; ti.textContent = SB.title; }
+    const card = codeCard(o); if (card) el.appendChild(card);
+    host.appendChild(el);
+    const kind = (o.visual && o.visual.kind) || 'checklist';
+    const draw = (V[kind] || (() => () => {}))(el.querySelector('.box'), o.visual || {}, o);
+    // Visuals rewrite their box, so the plain-words card goes in afterwards.
+    if (!card && o.aside) el.querySelector('.box').insertAdjacentHTML('beforeend', '<div class="side v-aside"><div class="lab">In plain words</div><div class="big">' + esc(o.aside) + '</div></div>');
+    // Captions: sentences of `say` across the spoken part, a gap while the viewer thinks, then the reveal.
+    const split = (text, a, b) => { const ss = text.match(/[^.!?]+[.!?]+["')]*|[^.!?]+$/g) || [text]; let acc = 0; return ss.map(s => { const c = {text: s.trim(), from: a + (b - a) * acc / text.length}; acc += s.length; return c; }); };
+    const cues = o.reveal ? [...split(o.say, 0, o.sayEnd), {text: '', from: o.sayEnd}, ...split(o.reveal, o.revealAt, 1)] : split(o.say, 0, 1);
+    Object.assign(o, {el, card, draw, cues, aside: el.querySelector('.v-aside'), lines: card ? [...card.querySelectorAll('.ln')] : []});
+  });
+  // Titles get at most two lines: shrink the font until they fit. Measured once, with the real fonts loaded.
+  scenes.forEach((o) => { o.el.style.display = 'block'; fitTitle(o.el.querySelector('.title')); o.el.style.display = 'none'; });
+  cur = -1;
+  return at;
+};
+const titleLines = (ti) => Math.round(ti.offsetHeight / parseFloat(getComputedStyle(ti).lineHeight));
+function fitTitle(ti) {
+  let fs = parseFloat(getComputedStyle(ti).fontSize);
+  while (titleLines(ti) > 2 && fs > 40) { fs -= 2; ti.style.fontSize = fs + 'px'; }
+}
+// Resolves once every face the player uses is loaded, so nothing is measured with a fallback font.
+window.fontsReady = () => Promise.all(['800 60px Archivo', '600 40px Archivo', '400 20px "IBM Plex Sans"', '600 20px "IBM Plex Sans"', '400 18px "JetBrains Mono"', 'italic 400 18px "JetBrains Mono"']
+  .map((f) => document.fonts.load(f))).then((r) => r.every((x) => x.length > 0));
+window.renderAt = (t) => {
+  let i = 0; scenes.forEach((s, n) => { if (t >= s.start) i = n; });
+  const sc = scenes[i], lt = t - sc.start;
+  if (i !== cur) {
+    scenes.forEach((s, n) => s.el.style.display = n === i ? 'block' : 'none'); cur = i;
+    const ch = scenes.slice(0, i + 1).filter(s => s.visual && s.visual.kind === 'chapter').pop();
+    document.getElementById('hdrR').textContent = ch && i < scenes.length - 1 ? 'Chapter ' + ch.chapterNo + ' · ' + ch.title : SB.title;
+  }
+  const f = clamp((lt - sc.lead) / sc.audio);
+  renderMap(i, lt, t);
+  show(sc.el.querySelector('.title'), eo(seg(lt, 0.05, 0.6)), 30);
+  if (sc.card) { show(sc.card, eo(seg(lt, 0.3, 0.9)), 40); sc.lines.forEach((l, n) => { l.style.opacity = 0.25 + 0.75 * eo(seg(lt, 0.6 + n * 0.07, 0.9 + n * 0.07)); }); }
+  if (sc.aside) show(sc.aside, eo(seg(lt, 0.3, 0.9)), 40);
+  sc.draw(lt, f);
+  const cap = document.querySelector('#cap span');
+  let cue = null; if (lt >= sc.lead && lt <= sc.lead + sc.audio + 0.3) sc.cues.forEach(c => { if (f >= c.from) cue = c; });
+  cap.textContent = cue ? cue.text : ''; cap.style.display = cue && cue.text ? '' : 'none';
+};
+// Layout check: show each scene fully built and report anything that spills out of its area.
+window.check = () => {
+  const out = [];
+  scenes.forEach((sc, i) => {
+    window.renderAt(sc.start + sc.dur - 0.01);
+    const id = sc.id, r = el => el.getBoundingClientRect();
+    const tEl = sc.el.querySelector('.title'), ti = r(tEl);
+    if (titleLines(tEl) > 2 || ti.bottom > (i === 0 ? 552 : 492)) out.push(id + ': title wraps to more than two lines; shorten it');
+    // Nothing may sit on top of the title, whatever its size.
+    const hit = [...sc.el.querySelectorAll('.box *, .code')].find((e) => { const b = r(e); return b.width && b.height && getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > 0.05 && b.top < ti.bottom - 2 && b.bottom > ti.top && b.left < ti.right && b.right > ti.left; });
+    if (hit) out.push(id + ': the title overlaps "' + hit.textContent.trim().slice(0, 30) + '"; shorten the title');
+    if (sc.card) {
+      const c = r(sc.card);
+      if (c.bottom > 948) out.push(id + ': code card is ' + Math.round(c.height) + 'px tall (max ' + Math.round(948 - c.top) + '); show fewer or shorter lines (' + sc.lines.length + ' lines, long lines wrap after ~74 characters)');
+    }
+    let right = 0, bottom = 0;
+    sc.el.querySelectorAll('.box *').forEach(e => { if (e.closest('.tour,.qcard,.side') && !e.matches('.tour,.qcard,.side')) return; if (e.matches('.side')) { const sb2 = r(e); if (sb2.bottom > 936) out.push(id + ': the right-hand card is too tall; shorten its text'); return; } const b = r(e); if (!b.width) return; right = Math.max(right, b.right); bottom = Math.max(bottom, b.bottom); });
+    if (bottom > 936) out.push(id + ': the ' + (sc.visual && sc.visual.kind) + ' visual is too tall (' + Math.round(bottom - 500) + 'px, max 436); use fewer or shorter items');
+    if (sc.card && right > 862) out.push(id + ': the ' + (sc.visual && sc.visual.kind) + ' visual is too wide and runs under the code; shorten its labels');
+    sc.el.querySelectorAll('.chip,.pill,.sse').forEach(e => { if (e.scrollWidth > e.clientWidth + 1 || r(e).right > (sc.card ? 862 : 1800)) out.push(id + ': "' + e.textContent.slice(0, 40) + '" is too long for one line'); });
+    // Text that spills out of its own box: a long word in a narrow flow node, a note too long for its row.
+    sc.el.querySelectorAll('.node,.row,.cl,.tbl .tr > span,.side').forEach(e => { if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(id + ': "' + e.textContent.trim().slice(0, 40) + '" does not fit its box; use shorter words or fewer of them'); });
+    // A card on the right shares its place with the code card; both must never be on screen together.
+    if (sc.card) sc.el.querySelectorAll('.side').forEach(e => { const a = r(e), c = r(sc.card); if (a.width && a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top) out.push(id + ': the code card covers the ' + (sc.visual && sc.visual.kind) + ' card; this kind of scene shows no code'); });
+    sc.cues.forEach(c => { if (c.text.length > 170) out.push(id + ': caption sentence is ' + c.text.length + ' characters (max 170); split it'); });
+  });
+  cur = -1;
+  return [...new Set(out)];
+};
+}
+</script></body></html>

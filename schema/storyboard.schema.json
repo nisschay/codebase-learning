@@ -1,0 +1,90 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "question", "stations", "scenes", "next"],
+  "properties": {
+    "title": {"type": "string", "maxLength": 44, "description": "Video title, plain words, e.g. One message through Hukum's backend"},
+    "question": {"type": "string", "maxLength": 120, "description": "The question this video answers, as a viewer would ask it"},
+    "stations": {
+      "type": "array", "minItems": 4, "maxItems": 10,
+      "description": "The places the video visits, in the order they are first visited. Drawn as a transit line.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "label"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,23}$"},
+          "label": {"type": "string", "maxLength": 14}
+        }
+      }
+    },
+    "branch": {
+      "type": "object", "additionalProperties": false, "required": ["from", "to", "label"],
+      "description": "Optional second line drawn as an arc from one station back to an earlier one, e.g. a response stream. Shown from the scene at `from` onwards.",
+      "properties": {
+        "from": {"type": "string"}, "to": {"type": "string"},
+        "label": {"type": "string", "maxLength": 40}
+      }
+    },
+    "pronounce": {"type": "array", "maxItems": 20, "description": "How to say names and jargon a text-to-speech voice may not know", "items": {"type": "object", "additionalProperties": false, "required": ["word", "say"], "properties": {"word": {"type": "string", "maxLength": 30}, "say": {"type": "string", "maxLength": 40}}}},
+    "next": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string", "maxLength": 110}, "description": "Follow-up questions the viewer could ask next"},
+    "scenes": {
+      "type": "array", "minItems": 5, "maxItems": 10,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "station", "title", "say", "code", "visual"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,23}$"},
+          "station": {"type": ["string", "null"], "description": "Station id this scene stops at; null only for the first (intro) and last (outro) scene"},
+          "chapter": {"type": "string", "maxLength": 30, "description": "Deep dives only: the chapter this scene belongs to"},
+          "title": {"type": "string", "maxLength": 26},
+          "say": {"type": "string", "description": "Spoken narration"},
+          "reveal": {"type": "string", "description": "question scenes only: spoken after a pause for thinking; gives and explains the answer"},
+          "aside": {"type": "string", "maxLength": 140, "description": "Teaching scenes without code: one or two plain sentences shown where the code would be"},
+          "code": {
+            "type": "array", "maxItems": 3,
+            "items": {
+              "type": "object", "additionalProperties": false, "required": ["file", "start", "end"],
+              "properties": {
+                "file": {"type": "string", "description": "Path relative to the repository root"},
+                "start": {"type": "integer", "minimum": 1},
+                "end": {"type": "integer", "minimum": 1}
+              }
+            }
+          },
+          "visual": {
+            "type": "object", "additionalProperties": false, "required": ["kind"],
+            "properties": {
+              "kind": {"type": "string", "enum": ["title", "checklist", "steps", "table", "flow", "status", "stream", "compare", "question", "chapter", "summary"]},
+              "items": {
+                "type": "array", "maxItems": 4,
+                "description": "checklist, steps, summary, chapter: rows. flow: actors in the order messages travel, sender first. question: answer choices.",
+                "items": {
+                  "type": "object", "additionalProperties": false, "required": ["label"],
+                  "properties": {
+                    "label": {"type": "string", "maxLength": 26},
+                    "note": {"type": "string", "maxLength": 44},
+                    "cue": {"type": "string", "description": "Exact phrase from `say`; the item appears when it is spoken"}
+                  }
+                }
+              },
+              "chip": {"type": "string", "maxLength": 40, "description": "checklist, steps, flow, table: one small label (an endpoint, a key fact)"},
+              "chipCue": {"type": "string"},
+              "columns": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 22}},
+              "rows": {"type": "array", "maxItems": 4, "items": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 34}}},
+              "rowCues": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
+              "subject": {"type": "string", "maxLength": 24, "description": "status: the thing whose state changes"},
+              "from": {"type": "string", "maxLength": 14}, "to": {"type": "string", "maxLength": 14},
+              "changeCue": {"type": "string"},
+              "drop": {"type": "integer", "minimum": 1, "maximum": 4, "description": "flow: index of a node that drops out (e.g. the client leaves) at dropCue"},
+              "dropCue": {"type": "string"},
+              "lines": {"type": "array", "maxItems": 6, "items": {"type": "string", "maxLength": 46}, "description": "stream: short wire-format lines, e.g. event: token"},
+              "linesCue": {"type": "string"},
+              "prompt": {"type": "string", "maxLength": 90, "description": "question: the question shown on screen"},
+              "correct": {"type": "integer", "minimum": 1, "maximum": 4, "description": "question: 1-based index of the right choice"},
+              "answer": {"type": "string", "maxLength": 60, "description": "question: short answer shown when the reveal starts"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

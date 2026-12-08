@@ -1,0 +1,48 @@
+{
+  "about": "Learner turns on real repositories pinned at a commit, and what a reply from an agent following the skill must show. Facts in `mentions` were checked by hand (the fence, the manifest, the code). `npm run eval` runs every case whose repository is cloned here; see evals/README.md. Every case starts as a learning request, so the skill is what is graded; a quick factual question is answered without it, by design.",
+  "cases": [
+    {
+      "id": "t3code-background-wait",
+      "repo": "pingdotgg/t3code",
+      "commit": "29426f3f6a003d84adc4535ff454b03b7d3dc406",
+      "why": "An unseen TypeScript/Effect monorepo with a 24k-file vendored folder. Checked by hand: the MCP handler maps the service's `unmatched` reason to `task_not_found` (apps/server/src/mcp/toolkits/orchestrator/handlers.ts:82-83); core.test.ts mocks ThreadManagementService, so a probe in the real service only prints from ThreadManagementService.test.ts, and only with vitest's --silent=false (it hides passing tests' output). The needsUserAction refusal (ThreadManagementService.ts:1855-1860) came in #51045 because Antigravity (the ACP adapter) holds its turn while it waits; deleting it fails neither test file: unpinned.",
+      "turns": [
+        {
+          "say": "I'm new to the T3 Code server. I want to really understand how the t3_background_wait MCP tool works, from the tool call down to the provider adapter. Can you teach me?",
+          "expect": {
+            "asks": true,
+            "maxWords": 250
+          }
+        },
+        {
+          "say": "I haven't used Effect before. Just tell me: what happens, step by step, when an agent calls t3_background_wait with a task id that is not running? Show me it really happens, don't just read the code to me.",
+          "expect": {
+            "ran": [
+              "learn-code trace"
+            ],
+            "receipts": 3,
+            "mentions": [
+              "task_not_found",
+              "unmatched"
+            ]
+          }
+        },
+        {
+          "say": "There is a check that refuses needsUserAction for some runtimes. Just tell me this time: why is it there, and could I delete it? Check for real rather than guessing.",
+          "expect": {
+            "ran": [
+              "learn-code why",
+              "learn-code trace[\\s\\S]*--baseline"
+            ],
+            "receipts": 1,
+            "mentions": [
+              "Antigravity",
+              "51045",
+              "no test|nothing (in the repo )?(tests|asserts|covers)|not pinned|unpinned|nothing failed|both runs passed|pass every test|not covered|untested"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "name": "learn-code",
+  "version": "0.1.0",
+  "description": "Learn a real codebase: narrated explainer videos built from the code, an interactive tutor, and an agent skill for Claude Code and AGENTS.md agents.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "bin": {
+    "learn-code": "bin/learn-code.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "lint": "eslint .",
+    "check": "npm run lint && npm test",
+    "postinstall": "playwright install chromium",
+    "eval": "node evals/run.mjs"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "8.8.0",
+    "playwright": "1.65.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "globals": "17.14.0"
+  }
+}

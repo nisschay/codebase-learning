@@ -1,0 +1,65 @@
+# learn-code
+
+Turn your coding agent into a teacher for your codebase, and make narrated videos from the real code.
+
+![A frame from a learn-code video about how T3 Code's background wait tool matches task IDs](docs/images/video-frame.jpg)
+
+AI answers make people feel they understand code they could not change on their own. learn-code makes the agent teach instead: it asks before it explains, cites a `path:line` for every claim, and checks answers by running the code. It knows no language, so a Kotlin app, a Swift app, a Python backend and a TypeScript monorepo all work the same.
+
+## How it works
+
+![The learner asks, the agent with the learn-code skill reads the code and uses learn-code why, trace, map, bank and progress for what reading cannot show](docs/images/how-it-works.svg)
+
+## Quick start
+
+```sh
+git clone https://github.com/nisschay/codebase-learning && cd codebase-learning
+npm install && npm link                        # puts `learn-code` on your PATH
+learn-code install --repo ~/code/your-app      # adds the skill and an AGENTS.md block; commit them
+```
+
+Then ask your agent things like:
+
+- "Walk me through how billing works."
+- "Why is this retry here? Can I delete it?"
+- "Help me understand this diff before I merge it."
+- "Quiz me on the auth flow."
+
+## The tools the agent uses
+
+| Command | What it shows |
+| --- | --- |
+| `learn-code map` | The team's guides, build and CI files, the files that change most, who knows each area |
+| `learn-code why <file>:<line>` | The commits, PRs, review comments and issues behind those lines |
+| `learn-code trace "<test command>" --probe ...` | Runs the repo's own tests in a scratch copy with a print added, and shows the real values |
+| `learn-code trace ... --edit <lines>= --baseline` | Deletes lines and reports which tests fail only without them, or that none do |
+| `learn-code bank`, `progress` | Shared questions pinned to lines, spaced reviews, and how well your confidence matches your score |
+
+Everything that runs code does it in a throwaway `git worktree`. Your checkout is never touched.
+
+## Videos
+
+```sh
+learn-code --repo ~/code/your-app                                   # asks what you want, step by step
+learn-code --repo . --question "How does a message reach the model?" --style tour --yes
+```
+
+| Kind | Flag |
+| --- | --- |
+| A part of the code | `--question "..."` with `--style tour`, `bigpicture`, `example`, `socratic`, `why`, `failure`, `rebuild` or `recall` |
+| A pull request or stack | `--pr 644` |
+| What changed recently | `--changes 7d` |
+| How a file got this way | `--history path/to/file` |
+| An incident and its fix | `--incident notes.md --fix 651` |
+
+Claude writes the storyboard from the code, a local voice (Kokoro, no API key) reads it, and every code range on screen is checked against the commit. Needs Claude Code, ffmpeg and [uv](https://docs.astral.sh/uv/) on an Apple Silicon Mac; run `learn-code doctor` to check. `--depth glance|standard|deep` sets the length (2, 5 or 12 minutes) and `--audience` the viewer.
+
+## Does the teaching work?
+
+`npm run eval` gives a real agent learner conversations on real repositories (Android, iOS, web, a Python backend and T3 Code) and grades each reply from the transcript: did it run the right tools, does every `path:line` exist, did it ask before explaining. Cases run in parallel; a full run takes about 3 minutes. See [evals/README.md](evals/README.md).
+
+## More
+
+- [docs/architecture.md](docs/architecture.md): how the pipeline and the tools fit together
+- [docs/research/coding-struggles.md](docs/research/coding-struggles.md): the research behind the skill's design
+- [AGENTS.md](AGENTS.md): working on learn-code itself
