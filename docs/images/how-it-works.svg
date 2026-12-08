@@ -40,16 +40,16 @@
   <text x="652" y="52" font-size="13" font-weight="700" fill="#8A8478" letter-spacing="1.5">WHAT READING CAN'T SHOW</text>
   <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
     <rect x="652" y="68" width="268" height="60" rx="12" fill="#FFFFFF"/>
-    <text x="670" y="94" font-size="15" font-weight="700" fill="#F2652A">learn-code why</text>
+    <text x="670" y="94" font-size="15" font-weight="700" fill="#F2652A">learn-code why · who</text>
     <rect x="652" y="140" width="268" height="60" rx="12" fill="#FFFFFF"/>
-    <text x="670" y="166" font-size="15" font-weight="700" fill="#F2652A">learn-code trace</text>
+    <text x="670" y="166" font-size="15" font-weight="700" fill="#F2652A">learn-code trace · drill</text>
     <rect x="652" y="212" width="268" height="60" rx="12" fill="#FFFFFF"/>
-    <text x="670" y="238" font-size="15" font-weight="700" fill="#F2652A">learn-code map</text>
+    <text x="670" y="238" font-size="15" font-weight="700" fill="#F2652A">learn-code map · areas</text>
     <rect x="652" y="284" width="268" height="60" rx="12" fill="#FFFFFF"/>
     <text x="670" y="310" font-size="15" font-weight="700" fill="#F2652A">bank · progress</text>
   </g>
-  <text x="670" y="115" font-size="13" fill="#4A4740">commits, PRs, reviews behind a line</text>
-  <text x="670" y="187" font-size="13" fill="#4A4740">run the tests with a print or a deletion</text>
-  <text x="670" y="259" font-size="13" fill="#4A4740">guides, hot files, who knows what</text>
+  <text x="670" y="115" font-size="13" fill="#4A4740">the commits and people behind a line</text>
+  <text x="670" y="187" font-size="13" fill="#4A4740">real runs: a print, a deletion, a bug</text>
+  <text x="670" y="259" font-size="13" fill="#4A4740">the repo's parts, and what you know</text>
   <text x="670" y="331" font-size="13" fill="#4A4740">questions and reviews across sessions</text>
 </svg>

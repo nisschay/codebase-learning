@@ -16,7 +16,7 @@ import { withScratch, linkLocal, runBounded } from './scratch.mjs';
 import { loadProgress, saveProgress, today } from './progress.mjs';
 import { code, plural, clipLines, table } from './md.mjs';
 
-export const DRILL_USAGE = `usage: learn-code drill plant "<test command>" --bug '<file>:<start>[-<end>]=<code>' --bug ... [--level easy|medium|hard]
+const DRILL_USAGE = `usage: learn-code drill plant "<test command>" --bug '<file>:<start>[-<end>]=<code>' --bug ... [--level easy|medium|hard]
                           [--cwd <folder>] [--repo .] [--ref HEAD] [--timeout 300]
        learn-code drill guess <id> --at <file>:<line>[-<end>]
        learn-code drill check <id>

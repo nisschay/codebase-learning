@@ -69,7 +69,7 @@ export function applyOps(ops) {
 
 // JUnit-style XML reports (most test runners can write one; Gradle always does) written at or after `since`.
 // [{ suite, name, failed, out }]: `out` is what the test printed, which some runners keep out of the console.
-export function junitReports(dir, since) {
+function junitReports(dir, since) {
   const files = [];
   const walk = (d, depth) => {
     if (depth > 12 || files.length > 2000) return;
@@ -117,7 +117,7 @@ function textOf(xml, tag) {
 
 // Every line a probe printed, from the command's output and from the reports. A report repeats what the console
 // already showed for some runners, so a line seen in both counts once.
-export function probeHits(output, reports = []) {
+function probeHits(output, reports = []) {
   const hits = [];
   const seen = new Set();
   const scan = (text, test) => {

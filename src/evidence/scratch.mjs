@@ -10,7 +10,7 @@ const live = new Set(); // worktrees to remove if the process is interrupted
 
 // Two traces at once share one .git, and git fails fast on its lock files. Retries fn() a few times, with a short
 // growing pause, when the failure is a lock; any other error, and the last lock error, is thrown.
-export function retryOnLock(fn, { tries = 5, waitMs = 100 } = {}) {
+function retryOnLock(fn, { tries = 5, waitMs = 100 } = {}) {
   for (let i = 1; ; i++) {
     try { return fn(); } catch (e) {
       if (i >= tries || !/\.lock|could not lock/i.test(`${e.stderr || ''}${e.message}`)) throw e;
@@ -70,7 +70,7 @@ export async function withScratch(repo, fn) {
 // that learn-code itself may be running under (node --test changes how a nested node --test reports).
 // Tools installed in the learner's checkout go first on PATH, the way the repo's own scripts see them: a virtualenv's
 // `python3` and `pytest`, and the package manager's bin folder (a test runner the team has no global install of).
-export function cleanEnv(extra = {}, root = null) {
+function cleanEnv(extra = {}, root = null) {
   const env = { ...process.env, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1', ...extra };
   for (const k of ['NODE_TEST_CONTEXT', 'NODE_OPTIONS', 'PYTEST_CURRENT_TEST', 'PYTHONPATH'].filter((k) => !(k in extra))) delete env[k];
   const bins = root ? [...['.venv', 'venv'].map((v) => path.join(root, v, 'bin')).filter((b) => fs.existsSync(path.join(b, 'python'))).slice(0, 1),

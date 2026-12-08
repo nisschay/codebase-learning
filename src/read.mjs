@@ -15,7 +15,7 @@ const MAX_LINES = 40, NOTE_LINES = 12;
 const str = (maxLength) => ({ type: 'string', maxLength });
 const obj = (properties) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties).filter((k) => k !== 'check'), properties });
 
-export function lessonSchema(depth) {
+function lessonSchema(depth) {
   const [min, max] = SECTIONS[depth];
   return JSON.stringify(obj({
     title: str(80),
@@ -31,7 +31,7 @@ export function lessonSchema(depth) {
   }));
 }
 
-export function readPrompt(brief, { question, repo, ref, commit }) {
+function readPrompt(brief, { question, repo, ref, commit }) {
   const lines = [`- ${AUDIENCES[brief.audience].guide}`, `- Depth: **${DEPTHS[brief.depth].label}**.`];
   if (brief.focus.length) lines.push(`- Spend most of the lesson on: ${brief.focus.join(', ')}.`);
   if (brief.known) lines.push(`- They already know: ${brief.known}. Don't explain that again; build on it.`);
@@ -90,7 +90,7 @@ function placeRight(options, id) {
 }
 
 // The page's data: the lesson with each section's real lines, a link to them and the people who know them best.
-export function lessonData(lesson, repo, meta) {
+function lessonData(lesson, repo, meta) {
   return { ...meta, ...lesson, sections: lesson.sections.map((s) => {
     const lines = repo.read(s.file).split('\n').slice(s.start - 1, s.end);
     const people = activeKnowers(repo, { label: `${s.file}:${s.start}-${s.end}`, file: s.file, start: s.start, end: s.end }, { useGh: false }).slice(0, 2).map((p) => p.name);

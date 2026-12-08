@@ -12,7 +12,7 @@ import { parseArgs } from 'node:util';
 import { ROOT, expandHome } from './paths.mjs';
 import { UsageError } from './errors.mjs';
 
-export const SKILLS = ['learn-code'];
+const SKILLS = ['learn-code'];
 const MANAGED = '.learn-code-managed'; // written into each copied skill, so only our own copies are ever replaced
 const MARK = '<!-- learn-code:start';
 const START = MARK + ' (managed by `learn-code install`; edits inside are replaced) -->';
@@ -21,7 +21,7 @@ const END = '<!-- learn-code:end -->';
 const count = (text, s) => text.split(s).length - 1;
 
 // Adds the block, or replaces the earlier copy of it, and leaves the rest of the file alone.
-export function upsertBlock(text, body, file = 'the file') {
+function upsertBlock(text, body, file = 'the file') {
   const block = `${START}\n${body.trim()}\n${END}`;
   const starts = count(text, MARK), s = text.indexOf(MARK), e = s < 0 ? -1 : text.indexOf(END, s);
   if (starts === 0) return (text.trimEnd() ? text.trimEnd() + '\n\n' : '') + block + '\n';
@@ -30,7 +30,7 @@ export function upsertBlock(text, body, file = 'the file') {
 }
 
 // Removes the block (used when CLAUDE.md already gets it by importing AGENTS.md).
-export function removeBlock(text) {
+function removeBlock(text) {
   const s = text.indexOf(MARK), e = s < 0 ? -1 : text.indexOf(END, s);
   if (s < 0 || e < 0) return text;
   const before = text.slice(0, s).trimEnd(), after = text.slice(e + END.length).replace(/^\n+/, '');
@@ -38,7 +38,7 @@ export function removeBlock(text) {
 }
 
 // Claude Code follows "@path" imports in CLAUDE.md, anywhere in a line.
-export const importsAgents = (text) => /(^|\s)@(\.\/)?AGENTS\.md\b/m.test(text);
+const importsAgents = (text) => /(^|\s)@(\.\/)?AGENTS\.md\b/m.test(text);
 
 function copySkills(dirs, { force, log }) {
   const written = new Set();
@@ -85,7 +85,7 @@ function writeShared(repo, log) {
   log(`  ${before === null ? 'created' : 'updated'} ${file} (what the shared .learn-code/ folder holds)`);
 }
 
-export const INSTALL_USAGE = `usage: learn-code install --repo <path> | --global [--force]
+const INSTALL_USAGE = `usage: learn-code install --repo <path> | --global [--force]
   --repo <path>  copy the learn-code skill into <path>/.agents/skills and .claude/skills, add a marked block to its
                  AGENTS.md (and CLAUDE.md, unless that imports AGENTS.md), and write .learn-code/README.md
   --global       the same for every project on this machine: ~/.claude/skills, ~/.agents/skills, ~/.claude/CLAUDE.md,

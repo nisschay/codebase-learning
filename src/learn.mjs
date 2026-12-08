@@ -40,8 +40,6 @@ export const usage = `usage: learn-code [learn] --repo <git repo> [--ref HEAD] [
   --model claude-opus-5-5   --budget 10 (max USD per Claude call)
 Runs and caches live in ${HOME} (set LEARN_CODE_HOME to move them).`;
 
-export { UsageError };
-
 const OPTIONS = Object.fromEntries([
   ...['repo', 'ref', 'model', 'budget', 'mode', 'question', 'pr', 'changes', 'history', 'incident', 'fix', 'style', 'practice',
     'depth', 'audience', 'focus', 'known', 'skip', 'pace', 'slug', 'revise'].map((k) => [k, { type: 'string' }]),

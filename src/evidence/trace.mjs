@@ -8,7 +8,7 @@ import { openRepo } from './repo.mjs';
 import { UsageError } from '../errors.mjs';
 import { probeRun, renderProbe, MARK } from './probe.mjs';
 
-export const TRACE_USAGE = `usage: learn-code trace "<command>" [--probe '<file>:<line>=<code>']... [--edit '<file>:<start>[-<end>]=<code>']...
+const TRACE_USAGE = `usage: learn-code trace "<command>" [--probe '<file>:<line>=<code>']... [--edit '<file>:<start>[-<end>]=<code>']...
                         [--baseline] [--cwd <folder>] [--repo .] [--ref HEAD] [--timeout 300] [--show 8]
   Runs <command> (a shell command, usually the repo's own test command narrowed to one test) in a scratch worktree of
   the commit with your lines added or replaced, shows what happened, and removes the worktree. You write the lines in
@@ -53,7 +53,7 @@ export async function traceCommand(argv) {
 
 // While a video is written, every run is kept (LEARN_CODE_TRACE_LOG names the folder), so the storyboard checks can
 // confirm that each value and test result on screen is one a real run produced. Returns the run's id (t1, t2, ...).
-export function logRun(r, dir) {
+function logRun(r, dir) {
   if (!dir) return null;
   fs.mkdirSync(dir, { recursive: true });
   const run = (x) => x && { code: x.code, timedOut: x.timedOut, failed: x.failed, ...(x.failLines ? { failLines: x.failLines } : {}), tail: x.output.trimEnd().split('\n').slice(-15).join('\n') };

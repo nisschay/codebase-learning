@@ -8,9 +8,10 @@ import { validate, prepare, loadRuns } from './storyboard.mjs';
 import { limitsFor, DEFAULT_BRIEF } from './learning.mjs';
 import { layoutCheck } from './render.mjs';
 import { finish } from './finish.mjs';
-import { UsageError, log } from './learn.mjs';
+import { log } from './learn.mjs';
+import { UsageError } from './errors.mjs';
 
-export const RENDER_USAGE = `usage: learn-code render --run <slug or folder> [--repo <path>] [--no-video] [--check-only]
+const RENDER_USAGE = `usage: learn-code render --run <slug or folder> [--repo <path>] [--no-video] [--check-only]
   Voices, checks and renders a saved storyboard again, without asking Claude: after editing storyboard.json, or after
   a change to the player or the voice. Only scenes whose words changed are voiced again.
   --run <slug|folder>  a run under ${RUNS}, or its folder

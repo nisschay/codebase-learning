@@ -28,7 +28,7 @@ export function displayVisual(v) {
 
 // Respellings for the voice only; captions keep the real spelling. Each one was found by checking Kokoro's phonemes.
 // This list is a seed: names and jargon specific to a video go in the storyboard's `pronounce` list instead.
-export const LEXICON = [
+const LEXICON = [
   [/\bJSON\b/g, 'jay-son'],
   [/\bAWS\b/g, 'A W S'],
   [/\bUUIDs?\b/g, (m) => 'U U I D' + (m.endsWith('s') ? 's' : '')],

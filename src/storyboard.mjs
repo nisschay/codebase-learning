@@ -28,7 +28,7 @@ export function locate(sb, file) {
   if (sb.trees && rest.length && sb.trees[head]) return { tree: head, commit: sb.trees[head], file: rest.join('/') };
   return { tree: null, commit: sb.commit, file };
 }
-export const readRef = (repo, sb, ref) => { const l = locate(sb, ref); return readAt(repo, l.commit, l.file); };
+const readRef = (repo, sb, ref) => { const l = locate(sb, ref); return readAt(repo, l.commit, l.file); };
 
 // Lines to highlight: what a folder's change added (compared with its parent), or for base/ what was later removed.
 const diffs = new Map();
@@ -75,7 +75,7 @@ export function balanceQuiz(sb) {
 
 // ---------- checks that need no browser ----------
 // `limits` comes from the viewer's chosen depth and audience (learning.mjs).
-export const DEFAULT_LIMITS = { words: [12, 52], codeLines: 16, codeOptional: false };
+const DEFAULT_LIMITS = { words: [12, 52], codeLines: 16, codeOptional: false };
 
 // Runs logged by `learn-code trace` while the storyboard was written (LEARN_CODE_TRACE_LOG), by id.
 export function loadRuns(dir) {

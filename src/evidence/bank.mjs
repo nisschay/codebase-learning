@@ -13,7 +13,7 @@ import { withScratch, runBounded } from './scratch.mjs';
 import { loadProgress, saveProgress, schedule, today, calibration, calibrationPoints, describeCalibration, INTERVALS } from './progress.mjs';
 import { code, numbered, fenceFor, table, short, clipLines, plural } from './md.mjs';
 
-export const BANK_USAGE = `usage: learn-code bank <add|list|show|due|record|check> [--repo .]
+const BANK_USAGE = `usage: learn-code bank <add|list|show|due|record|check> [--repo .]
   add     --question "<q>" --answer "<a>" --check "<command>" --at <file:start-end>[,<file:start-end>]
           [--topic <t>] [--kind predict|explain|what-breaks|other] [--replace <id>] [--no-run] [--timeout 300]
           Pins the question to those lines at HEAD and runs the check (in a scratch worktree); it must pass.
@@ -26,9 +26,9 @@ export const BANK_USAGE = `usage: learn-code bank <add|list|show|due|record|chec
           bank (moved lines are re-pinned, changed lines mark the question stale, a deleted file retires it).
           Exits 1 when anything is stale or failing, for CI.`;
 
-export const bankDir = (repo) => path.join(repo.root, '.learn-code', 'bank');
+const bankDir = (repo) => path.join(repo.root, '.learn-code', 'bank');
 
-export function loadBank(repo) {
+function loadBank(repo) {
   const dir = bankDir(repo);
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort().flatMap((f) => {
@@ -54,12 +54,12 @@ const span = (a) => `${a.file}:${a.start}${a.end > a.start ? `-${a.end}` : ''}`;
 const slugOf = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 6).join('-');
 
 // Where each anchor is at `repo` (a commit): same, moved, changed or gone.
-export function anchorsNow(repo, q) {
+function anchorsNow(repo, q) {
   return q.anchors.map((a) => ({ ...a, now: locate(repo.read(a.file), a) }));
 }
 
 // ok | moved | stale | retired, from the anchors.
-export function freshness(anchors) {
+function freshness(anchors) {
   if (anchors.every((a) => a.now.status === 'gone')) return 'retired';
   if (anchors.some((a) => a.now.status === 'changed' || a.now.status === 'gone')) return 'stale';
   return anchors.some((a) => a.now.status === 'moved') ? 'moved' : 'ok';

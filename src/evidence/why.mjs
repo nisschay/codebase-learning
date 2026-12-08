@@ -12,7 +12,7 @@ import { UsageError } from '../errors.mjs';
 import { isBot } from './history.mjs';
 import { code, clip, short, clipLines, numbered, fenceFor, table, plural, more } from './md.mjs';
 
-export const WHY_USAGE = `usage: learn-code why <file>:<line>[-<end>] [--repo .] [--ref HEAD] [--names <a,b>] [--card <file or ->] [--no-gh]
+const WHY_USAGE = `usage: learn-code why <file>:<line>[-<end>] [--repo .] [--ref HEAD] [--names <a,b>] [--card <file or ->] [--no-gh]
   Prints the written history behind those lines: commits (following renames), PRs, descriptions, review comments,
   linked issues, the repo's docs that name the file, and who wrote and reviewed it.
   --names <a,b>        also list docs that mention these names (the function or constant the lines belong to)
@@ -38,7 +38,7 @@ const prFromSubject = (s) => +((/\(#(\d+)\)\s*$/.exec(s) || /^Merge pull request
 const TRAILER = /^(Co-authored-by|Signed-off-by|Reviewed-by|Change-Id|Cherry-picked from):.*$/gim;
 const cleanBody = (b) => b.replace(TRAILER, '').trim();
 // PR templates: HTML comments, unticked boxes and headings with nothing under them say nothing.
-export function cleanPrBody(b) {
+function cleanPrBody(b) {
   const heading = (l) => /^#{1,6}\s/.test(l);
   const lines = (b || '').replace(/<!--[\s\S]*?-->/g, '').split('\n').filter((l) => !/^\s*[-*] \[ \]/.test(l));
   const kept = lines.filter((l, i) => {
@@ -91,12 +91,12 @@ function dedupe(items, key) {
   return items.filter((x) => { const k = key(x).replace(/\s+/g, ' ').trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; });
 }
 
-export function cardsDir(repo) {
+function cardsDir(repo) {
   return path.join(repo.root, '.learn-code', 'why');
 }
 
 // Saved rationale cards whose lines overlap file:start-end, with whether those lines changed since.
-export function savedCards(repo, file, start, end) {
+function savedCards(repo, file, start, end) {
   const dir = cardsDir(repo);
   if (!fs.existsSync(dir)) return [];
   const text = repo.read(file);
@@ -111,7 +111,7 @@ export function savedCards(repo, file, start, end) {
   return out;
 }
 
-export function parseCard(text) {
+function parseCard(text) {
   const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text);
   if (!m) return null;
   const meta = Object.fromEntries(m[1].split('\n').map((l) => /^(\w+):\s*(.*)$/.exec(l)).filter(Boolean).map((x) => [x[1], x[2].trim()]));
@@ -130,7 +130,7 @@ function saveCard(repo, file, start, end, text, body) {
   return target;
 }
 
-export function whyReport(repo, file, start, end, { useGh = true, names = [] } = {}) {
+function whyReport(repo, file, start, end, { useGh = true, names = [] } = {}) {
   const text = repo.read(file);
   const total = text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
   if (end > total) throw new UsageError(`${file} has ${total} lines at ${repo.short}; asked for ${start}-${end}`);
@@ -257,7 +257,7 @@ export function whyReport(repo, file, start, end, { useGh = true, names = [] } =
 
 // Docs (Markdown and friends) that mention the file's name or the names in these lines, most names first.
 const DOC_PATHS = [':(glob)**/*.md', ':(glob)**/*.mdx', ':(glob)**/*.rst', ':(glob)**/*.adoc', ':(glob)**/*.txt'];
-export function writtenDown(repo, file, names, limit = 6) {
+function writtenDown(repo, file, names, limit = 6) {
   const base = path.basename(file).replace(/\.[^.]+$/, '');
   // A file's own name says little when it is generic (index, utils); names the agent passes are used as given.
   const own = base.length >= 5 && !/^(index|main|utils?|helpers?|common|types?|models?|views?|init|config|__init__)$/i.test(base) ? [base] : [];
