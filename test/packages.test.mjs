@@ -11,13 +11,17 @@ test('packed core works alone; packed media renders using only shipped assets an
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'learn code packages-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const workspace = path.resolve(import.meta.dirname, '..');
-  const npm = (args, cwd) => execFileSync('npm', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  // Exercise a fresh consumer install, without relying on this machine's registry metadata.
+  const npm = (args, cwd) => execFileSync('npm', args, {
+    cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, npm_config_cache: path.join(tmp, 'npm-cache') },
+  });
   const packs = JSON.parse(npm(['pack', '--workspace', 'learn-code', '--workspace', 'learn-code-media', '--pack-destination', tmp, '--json'], workspace));
   const dir = path.join(tmp, 'consumer');
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'package.json'), '{"private":true}');
   const archive = (name) => path.join(tmp, packs.find((p) => p.name === name).filename);
-  npm(['install', '--offline', '--no-audit', '--no-fund', archive('learn-code')], dir);
+  npm(['install', '--no-audit', '--no-fund', archive('learn-code')], dir);
   assert.deepEqual(fs.readdirSync(path.join(dir, 'node_modules')).filter((f) => !f.startsWith('.')), ['learn-code']);
   const core = path.join(dir, 'node_modules/learn-code');
   const media = path.join(dir, 'node_modules/learn-code-media');
@@ -35,7 +39,7 @@ test('packed core works alone; packed media renders using only shipped assets an
   run(cli, ['map', '--repo', repo.dir]);
   assert.equal(spawnSync(process.execPath, [cli, 'render', '--help'], { encoding: 'utf8' }).status, 2);
 
-  npm(['install', '--offline', '--no-audit', '--no-fund', archive('learn-code-media')], dir);
+  npm(['install', '--no-audit', '--no-fund', archive('learn-code-media')], dir);
   const mediaCli = path.join(media, 'bin/learn-code-media.mjs');
   assert.match(run(mediaCli, ['--help']), /usage: learn-code-media/);
   run(mediaCli, ['--repo', repo.dir, '--question', 'How is a message sent?', '--dry-run', '--yes']);
