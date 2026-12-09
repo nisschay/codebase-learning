@@ -52,7 +52,6 @@ npx --package playwright@1.65.2 playwright install chromium
 
 The add-on depends on the core. Until both packages are published, install the two local archives together as shown above. Installing the core alone needs Node.js 22+ and git, and does not download a browser. GitHub history and reviews also use `gh`.
 
-
 ```sh
 learn-code-media --repo . --mode read --question "How does a retry decide to stop?"
 ```

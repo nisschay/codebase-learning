@@ -17,7 +17,7 @@ test('packed core works alone; packed media renders using only shipped assets an
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'package.json'), '{"private":true}');
   const archive = (name) => path.join(tmp, packs.find((p) => p.name === name).filename);
-  npm(['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', archive('learn-code')], dir);
+  npm(['install', '--offline', '--no-audit', '--no-fund', archive('learn-code')], dir);
   assert.deepEqual(fs.readdirSync(path.join(dir, 'node_modules')).filter((f) => !f.startsWith('.')), ['learn-code']);
   const core = path.join(dir, 'node_modules/learn-code');
   const media = path.join(dir, 'node_modules/learn-code-media');
@@ -35,7 +35,7 @@ test('packed core works alone; packed media renders using only shipped assets an
   run(cli, ['map', '--repo', repo.dir]);
   assert.equal(spawnSync(process.execPath, [cli, 'render', '--help'], { encoding: 'utf8' }).status, 2);
 
-  npm(['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', archive('learn-code-media')], dir);
+  npm(['install', '--offline', '--no-audit', '--no-fund', archive('learn-code-media')], dir);
   const mediaCli = path.join(media, 'bin/learn-code-media.mjs');
   assert.match(run(mediaCli, ['--help']), /usage: learn-code-media/);
   run(mediaCli, ['--repo', repo.dir, '--question', 'How is a message sent?', '--dry-run', '--yes']);
@@ -46,5 +46,5 @@ test('packed core works alone; packed media renders using only shipped assets an
   const { buildPage } = await import(pathToFileURL(path.join(media, 'src/pages.mjs')));
   const page = buildPage('read', { title: 'A lesson', sections: [] });
   assert.match(page, /data:font\/woff2;base64,/);
-  assert.doesNotMatch(page, /\{\{DATA\}\}/);
+  assert.doesNotMatch(page, /\/\*@(?:FONTS|BASE|HIGHLIGHT|DATA)@\*\//);
 });
