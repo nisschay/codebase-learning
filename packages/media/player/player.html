@@ -57,11 +57,11 @@ body{background:var(--paper);color:var(--ink);font:500 24px/1.4 "IBM Plex Sans",
 .frame{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:6px;background:var(--train)}
 .sse{position:absolute;left:0;width:700px;font-size:21px;line-height:34px;background:var(--code);color:var(--codeink);border-radius:16px;padding:18px 22px;white-space:pre}
 .qcard{position:absolute;left:1000px;top:-144px;width:680px;background:var(--card);border-radius:22px;padding:34px 38px;box-shadow:0 2px 0 var(--paper2)}
-.qcard .lab{font-size:20px;font-weight:600;color:var(--train);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
+.qcard .card-label{font-size:20px;font-weight:600;color:var(--train);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
 .qcard .q{font-family:Archivo,sans-serif;font-weight:600;font-size:40px;line-height:1.2}
 .tour{position:absolute;left:760px;top:-144px;width:920px;background:var(--card);border-radius:18px;padding:26px 30px;box-shadow:0 2px 0 var(--paper2)}
 .side{position:absolute;left:760px;top:-144px;width:920px;background:var(--card);border-radius:22px;padding:34px 40px;box-shadow:0 2px 0 var(--paper2)}
-.side .lab{font-size:20px;font-weight:600;color:var(--train);text-transform:uppercase;letter-spacing:.08em;margin-bottom:14px}
+.side .card-label{font-size:20px;font-weight:600;color:var(--train);text-transform:uppercase;letter-spacing:.08em;margin-bottom:14px}
 .side .big{font-family:Archivo,sans-serif;font-weight:600;font-size:42px;line-height:1.22}
 .ring{position:absolute;right:36px;bottom:30px;width:64px;height:64px}
 .ans{margin-top:26px;display:inline-flex;gap:12px;align-items:center;padding:10px 20px;border-radius:14px;background:var(--good);color:var(--goodink);font-size:26px;font-weight:600}
@@ -305,7 +305,7 @@ V.summary = (box, v, sc) => {
 V.title = (box, v, sc) => {
   const nFiles = new Set(SB.scenes.flatMap(x => (x.code || []).map(c => c.file))).size, nStops = SB.scenes.filter(x => x.station).length;
   box.innerHTML = '<div class="chip v-c" style="top:84px">' + nStops + ' stops · ' + nFiles + ' files</div>' +
-    '<div class="qcard"><div class="lab">The question</div><div class="q">' + esc(SB.question) + '</div></div>';
+    '<div class="qcard"><div class="card-label">The question</div><div class="q">' + esc(SB.question) + '</div></div>';
   const c = box.querySelector('.v-c'), q = box.querySelector('.qcard');
   return (lt, f) => { show(c, eo(seg(lt, 0.8, 1.4))); show(q, eo(seg(lt, 0.4, 1.2)), 40); };
 };
@@ -385,7 +385,7 @@ V.question = (box, v, sc) => {
   const C = 2 * Math.PI * 26;
   box.innerHTML = items.map((it, k) => '<div class="row v-o" style="top:' + (k * 106) + 'px;height:92px"><span class="letter">' + 'ABCD'[k] + '</span><div class="tx"><span class="k" style="font-size:26px">' + esc(it.label) + '</span></div></div>').join('') +
     (quiz ? '' : '<div class="v-think" style="position:absolute;left:0;top:0;font:800 200px/1 Archivo,sans-serif;color:#FF6B1A">?</div>') +
-    '<div class="side v-card"><div class="lab">' + (quiz ? 'Quick check' : 'Think about it') + '</div><div class="big">' + esc(v.prompt || '') + '</div>' +
+    '<div class="side v-card"><div class="card-label">' + (quiz ? 'Quick check' : 'Think about it') + '</div><div class="big">' + esc(v.prompt || '') + '</div>' +
     (v.answer ? '<div class="ans v-ans"><span class="tick sm" style="background:#0E9F6E"></span>' + esc(v.answer) + '</div>' : '') +
     '<svg class="ring v-ring" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#EAE3D7" stroke-width="7"/><circle class="v-arc" cx="32" cy="32" r="26" fill="none" stroke="#FF6B1A" stroke-width="7" stroke-linecap="round" transform="rotate(-90 32 32)" stroke-dasharray="' + C.toFixed(1) + '"/></svg></div>';
   const card = box.querySelector('.v-card'), os = [...box.querySelectorAll('.v-o')], ans = box.querySelector('.v-ans'), ring = box.querySelector('.v-ring'), arc = box.querySelector('.v-arc'), think = box.querySelector('.v-think');
@@ -437,7 +437,7 @@ V.verdict = (box, v, sc) => {
 V.chapter = (box, v, sc) => {
   const items = v.items || [];
   box.innerHTML = '<div class="chno v-no">' + String(sc.chapterNo || 1).padStart(2, '0') + '</div>' +
-    '<div class="side v-card"><div class="lab">In this chapter</div>' + items.map((it, k) => '<div class="v-i" style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-top:' + (k ? '2px solid var(--paper)' : '0') + '"><span style="font:800 26px Archivo,sans-serif;color:var(--line)">' + (k + 1) + '</span><span style="font-size:30px;font-weight:600">' + esc(it.label) + '</span></div>').join('') + '</div>';
+    '<div class="side v-card"><div class="card-label">In this chapter</div>' + items.map((it, k) => '<div class="v-i" style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-top:' + (k ? '2px solid var(--paper)' : '0') + '"><span style="font:800 26px Archivo,sans-serif;color:var(--line)">' + (k + 1) + '</span><span style="font-size:30px;font-weight:600">' + esc(it.label) + '</span></div>').join('') + '</div>';
   const no = box.querySelector('.v-no'), card = box.querySelector('.v-card'), is = [...box.querySelectorAll('.v-i')];
   return (lt, f) => { show(no, eo(seg(lt, 0.1, 0.7)), 40); show(card, eo(seg(lt, 0.3, 0.9)), 30); is.forEach((e, k) => show(e, eo(seg(lt, 0.6 + k * 0.25, 1.0 + k * 0.25)), 10)); };
 };

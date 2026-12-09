@@ -1,10 +1,49 @@
 // The player in a real browser: the layout check must pass for a normal storyboard and catch a title
 // that cannot fit. The intro title in the screenshot that started this wrapped to three lines and ran into the chip.
+/* global window, document, getComputedStyle -- page.evaluate callbacks run in Chromium */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
 import { layoutCheck } from '../packages/media/src/render.mjs';
 import { prepare } from '../packages/media/src/storyboard.mjs';
 import { tempRepo, storyboard, SERVICE } from './helpers.mjs';
+
+test('intro, chapter and quiz labels stay inside the card padding and above its content', async (t) => {
+  const r = tempRepo({ 'app/service.py': SERVICE });
+  t.after(r.cleanup);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  await page.goto(new URL('../packages/media/player/player.html', import.meta.url).href);
+  assert.ok(await page.evaluate(() => window.fontsReady()));
+  for (const style of ['tour', 'example', 'breaks']) {
+    const sb = { ...storyboard(r.commits[0]), brief: { style } };
+    sb.scenes.splice(1, 0, { id: 'chapter', station: 'send', title: 'How sending works', chapter: 'Sending', code: [],
+      visual: { kind: 'chapter', items: [{ label: 'Read the input' }, { label: 'Send the message' }] },
+      say: 'First we read the input, then send the message.' },
+    { id: 'quiz', station: 'send', title: 'Check your understanding', code: [],
+      visual: { kind: 'question', prompt: 'What happens first?', items: [{ label: 'Read' }, { label: 'Send' }], answer: 'Read', correct: 0 },
+      say: 'Which step happens first?', reveal: 'We read the input before sending.' });
+    const data = prepare(sb, r.dir);
+    await page.evaluate(d => window.init(d), data);
+    let start = 0;
+    for (const sc of data.scenes.slice(0, 3)) {
+      const geometry = await page.evaluate(time => {
+        window.renderAt(time);
+        const card = [...document.querySelectorAll('.qcard,.side')].find(e => e.closest('.scene').style.display !== 'none');
+        const label = card.firstElementChild, next = label.nextElementSibling;
+        const c = card.getBoundingClientRect(), l = label.getBoundingClientRect(), n = next.getBoundingClientRect();
+        const css = getComputedStyle(card);
+        return { left: Math.round(l.left - c.left), top: Math.round(l.top - c.top),
+          paddingLeft: parseFloat(css.paddingLeft), paddingTop: parseFloat(css.paddingTop), below: n.top >= l.bottom };
+      }, start + sc.dur - 0.01);
+      assert.equal(geometry.left, geometry.paddingLeft, `${style} ${sc.id}: label left inset`);
+      assert.equal(geometry.top, geometry.paddingTop, `${style} ${sc.id}: label top inset`);
+      assert.ok(geometry.below, `${style} ${sc.id}: content overlaps label`);
+      start += sc.dur;
+    }
+  }
+});
 
 test('a long intro title fits in two lines and overlaps nothing', async (t) => {
   const r = tempRepo({ 'app/service.py': SERVICE });
