@@ -1,12 +1,12 @@
-// `learn-code learn --mode read`: a reading page. Claude picks the stretches of real code that answer the question and
+// `learn-code-media learn --mode read`: a reading page. Claude picks the stretches of real code that answer the question and
 // translates every line into plain words; the checks hold each range to the commit; the page shows the code from git,
 // the notes level with their lines, inline checks, a glossary, and who knows each stretch best.
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './paths.mjs';
 import { DEPTHS, AUDIENCES, noteLine } from './learning.mjs';
-import { openRepo, lineCount } from './evidence/repo.mjs';
-import { activeKnowers, lineLink } from './evidence/who.mjs';
+import { openRepo, lineCount } from 'learn-code/repo';
+import { activeKnowers, lineLink } from 'learn-code/who';
 import { buildPage, openBrowser } from './pages.mjs';
 
 const SECTIONS = { glance: [3, 4], standard: [5, 8], deep: [9, 14] };

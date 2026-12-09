@@ -2,8 +2,8 @@
 // that cannot fit. The intro title in the screenshot that started this wrapped to three lines and ran into the chip.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutCheck } from '../src/render.mjs';
-import { prepare } from '../src/storyboard.mjs';
+import { layoutCheck } from '../packages/media/src/render.mjs';
+import { prepare } from '../packages/media/src/storyboard.mjs';
 import { tempRepo, storyboard, SERVICE } from './helpers.mjs';
 
 test('a long intro title fits in two lines and overlaps nothing', async (t) => {

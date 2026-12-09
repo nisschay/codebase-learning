@@ -3,10 +3,10 @@
 Read [docs/architecture.md](docs/architecture.md) before changing the pipeline or the player.
 
 - `npm run check` runs lint and the tests; both must pass. `test/player.test.mjs` drives the real player in Chromium.
-- After changing `player/player.html`, re-render one real run and look at the stills: `learn-code render --run <slug> --repo <repo> --no-video`, then open `~/.learn-code/runs/<slug>/stills`.
-- The skill files are read by other agents in other repos. Keep `skills/learn-code/SKILL.md` short; put branch detail in `modes/`, and keep every link in it pointing at a file that exists (a test checks this).
+- After changing `packages/media/player/player.html`, re-render one real run and look at the stills: `learn-code-media render --run <slug> --repo <repo> --no-video`, then open `~/.learn-code/runs/<slug>/stills`.
+- The skill files are read by other agents in other repos. Keep `packages/core/skills/learn-code/SKILL.md` short; put branch detail in `modes/`, and keep every link in it pointing at a file that exists (a test checks this).
 - Prose shown to people (narration, cards, docs, skills) uses plain hyphens, never em dashes.
-- The agent reads code; the tools (`src/evidence/`) never do. No code there parses source or knows a language, framework or test runner, and none calls a model: git, the repo's own commands in a scratch copy, and files under `.learn-code/` and `~/.learn-code/`. When a language or platform seems to need special handling, change the skill so the agent does it, not the tools.
+- The agent reads code; the tools (`packages/core/src/evidence/`) never do. No code there parses source or knows a language, framework or test runner, and none calls a model: git, the repo's own commands in a scratch copy, and files under `.learn-code/` and `~/.learn-code/`. When a language or platform seems to need special handling, change the skill so the agent does it, not the tools.
 - Tool tests use temp git repos (`fixtureRepo` in `test/evidence-helpers.mjs`, whose path has spaces), in a language learn-code has no code for (shell scripts) where it matters; anything that runs code asserts afterwards that no scratch worktree is left (`worktrees(dir) === 1`).
 - Patterns passed to `repo.grep` use POSIX classes only (see "Things that look odd" in the architecture doc).
 - When you change a tool, run it on a large real repository, read-only, and read the output as a learner would. A test keeps every `learn-code <command>` the skill names real.

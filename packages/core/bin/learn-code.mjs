@@ -2,7 +2,7 @@
 // learn-code: one entry point for learning a codebase.
 //   Tools for a teaching agent (git, the repo's own commands and a scratch copy; no model calls, no language
 //   knowledge: the agent reads the code): map, why, trace, who, areas, drill, progress; and feedback, where misses are written down.
-//   Videos and reading pages (headless Claude): learn (the default command) and render; plus install and doctor.
+//   Videos and reading pages live in the separate learn-code-media package.
 import { UsageError } from '../src/errors.mjs';
 import { COMMANDS } from '../src/commands.mjs';
 
@@ -21,19 +21,21 @@ Tools for a teaching agent (git, the repo's own commands and a scratch copy; any
 When one of them is wrong or leaves something out:
   feedback  learn-code feedback add --command <name> --note "..."   recorded locally, read by whoever improves learn-code
 
-Videos and reading pages (headless Claude), and setup:
-  learn     (default) a narrated video of real code, or with --mode read a page of the code translated line by line
-  render    re-render a saved video without asking Claude:  learn-code render --run <slug or folder>
+Setup:
   install   add the learning skill and the AGENTS.md / CLAUDE.md snippet:  learn-code install --repo <path> | --global
-  doctor    check git, claude, ffmpeg, uv, the browser and the voice
+  doctor    check Node.js, git and GitHub CLI
+
+Videos and reading pages: install the separate learn-code-media package and run learn-code-media --help.
 
 Run learn-code <command> --help for its options.`;
 
 const [first, ...rest] = process.argv.slice(2);
 try {
-  if (first === '--help' || first === '-h' || first === 'help') console.log(help + '\n\n' + (await import('../src/learn.mjs')).usage);
+  if (!first || first === '--help' || first === '-h' || first === 'help') console.log(help);
   else if (COMMANDS[first]) await COMMANDS[first](rest);
-  else await COMMANDS.learn(process.argv.slice(2));
+  else throw new UsageError(['learn', 'render'].includes(first) || first.startsWith('-')
+    ? 'videos and reading pages moved to learn-code-media; run learn-code-media --help'
+    : `unknown command: ${first}`);
 } catch (e) {
   if (e instanceof UsageError || e.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION' || e.code === 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL') {
     console.error(`learn-code: ${e.message}\nRun learn-code ${COMMANDS[first] ? first + ' ' : ''}--help for the options.`);

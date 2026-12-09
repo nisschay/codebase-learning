@@ -1,4 +1,4 @@
-// `learn-code doctor`: what is installed, what is missing, and how to get it.
+// `learn-code-media doctor`: what is installed, what is missing, and how to get it.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

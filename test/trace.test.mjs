@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fixtureRepo, cli, worktrees } from './evidence-helpers.mjs';
-import { MARK } from '../src/evidence/probe.mjs';
+import { MARK } from '../packages/core/src/evidence/probe.mjs';
 
 // The fixture is a shell-script project: a language learn-code has no code for, which is the point. The agent writes
 // the probe in the file's language; learn-code only puts it in a scratch copy, runs the command and collects.

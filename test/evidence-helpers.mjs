@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const BIN = path.resolve(import.meta.dirname, '..', 'bin', 'learn-code.mjs');
+export const BIN = path.resolve(import.meta.dirname, '..', 'packages', 'core', 'bin', 'learn-code.mjs');
 
 // commits: [{ files: { path: text | null }, author = 'Ada', email = '<author>@example.com', message = 'change' }]
 export function fixtureRepo(commits) {

@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { resolveCommit, assertRef } from './git.mjs';
+import { resolveCommit, assertRef } from 'learn-code/git';
 
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { encoding: 'utf8', maxBuffer: 256 << 20, ...opts }).trim();
 const gitIn = (repo) => (...a) => run('git', ['-C', repo, ...a]);

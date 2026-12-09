@@ -14,12 +14,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync, execFile } from 'node:child_process';
 import { parseArgs } from 'node:util';
-import { ROOT, HOME } from '../src/paths.mjs';
+import { ROOT, HOME } from '../packages/core/src/paths.mjs';
 import { parseTranscript, gradeTurn } from './grade.mjs';
-import { linkLocal } from '../src/evidence/scratch.mjs';
+import { linkLocal } from '../packages/core/src/evidence/scratch.mjs';
 
 const { values: o } = parseArgs({ options: { only: { type: 'string' }, repos: { type: 'string' }, model: { type: 'string' }, budget: { type: 'string' }, jobs: { type: 'string' }, keep: { type: 'boolean' } } });
-const { cases } = JSON.parse(fs.readFileSync(path.join(ROOT, 'evals', 'cases.json'), 'utf8'));
+const { cases } = JSON.parse(fs.readFileSync(new URL('./cases.json', import.meta.url), 'utf8'));
 const MODEL = o.model || 'sonnet';
 const BUDGET = o.budget || '5';
 const JOBS = Math.max(1, Number.parseInt(o.jobs || '4', 10) || 4);

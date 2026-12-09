@@ -11,7 +11,7 @@ export default [
   },
   // Scripts the player and the pages load in the browser (the highlighter): plain scripts whose top-level names are shared.
   {
-    files: ['player/*.js'],
+    files: ['packages/media/player/*.js'],
     languageOptions: { sourceType: 'script', globals: { ...globals.browser } },
     rules: { 'no-unused-vars': ['error', { vars: 'local', argsIgnorePattern: '^_' }] },
   },

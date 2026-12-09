@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validate } from '../src/storyboard.mjs';
+import { validate } from '../packages/media/src/storyboard.mjs';
 import { tempRepo, storyboard, SERVICE } from './helpers.mjs';
 
 test('a valid storyboard passes validate', (t) => {

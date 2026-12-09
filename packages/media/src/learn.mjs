@@ -1,27 +1,28 @@
-// `learn-code learn`: a narrated explainer video of real code, or a page of the real code with every line translated
+// `learn-code-media learn`: a narrated explainer video of real code, or a page of the real code with every line translated
 // beside it (`--mode read`, src/read.mjs).
 // A video: snapshot the commit -> Claude reads it and writes a storyboard shaped by your choices -> checks, with
 // Claude fixing what fails -> Kokoro voices it -> the player renders frames -> ffmpeg muxes.
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { CACHE, RUNS, HOME, ROOT, expandHome } from './paths.mjs';
+import { CACHE, RUNS, HOME, expandHome } from './paths.mjs';
 import { validate, prepare, balanceQuiz, loadRuns } from './storyboard.mjs';
-import { withScratch } from './evidence/scratch.mjs';
-import { openRepo } from './evidence/repo.mjs';
+import { withScratch } from 'learn-code/scratch';
+import { openRepo } from 'learn-code/repo';
 import { knownRespellings } from './text.mjs';
 import { unknownWords } from './voice.mjs';
 import { layoutCheck } from './render.mjs';
 import { runClaude } from './claude.mjs';
-import { resolveCommit } from './git.mjs';
-import { UsageError } from './errors.mjs';
+import { resolveCommit } from 'learn-code/git';
+import { UsageError } from 'learn-code/errors';
 import { readLesson } from './read.mjs';
 import { finish } from './finish.mjs';
 import { myRecentPrs, stackOf, prSource, changesSource } from './sources.mjs';
 import { STYLES, DEPTHS, AUDIENCES, DEFAULT_BRIEF, schemaFor, limitsFor, researchPrompt } from './learning.mjs';
 
-export const usage = `usage: learn-code [learn] --repo <git repo> [--ref HEAD] [options]
+export const usage = `usage: learn-code-media [learn] --repo <git repo> [--ref HEAD] [options]
   With no options in a terminal, it asks what you want. Every answer can be given as a flag instead.
   --question "<what to learn>"   --mode watch|read   (read: a page of the real code, translated line by line)
   Instead of part of the codebase, a video about:
@@ -123,7 +124,7 @@ export async function learn(argv) {
   const schema = schemaFor(brief), limits = limitsFor(brief);
   const sbFile = path.join(run, 'storyboard.json');
   const save = () => fs.writeFileSync(sbFile, JSON.stringify(sb, null, 2) + '\n');
-  // `repoPath` lets `learn-code render --run` re-render without being told where the code is.
+  // `repoPath` lets `learn-code-media render --run` re-render without being told where the code is.
   const meta = { repo: repoName, repoPath: repo, ref, question, brief,
     ...(source ? { commit: source.top, kind: source.kind, label: source.label, trees: source.trees, parents: source.parents, tags: source.tags, prs: source.prs } : { commit }) };
   // A saved storyboard is reused only when it is about the same code, asked the same way.
@@ -183,7 +184,7 @@ export async function learn(argv) {
     // This copy of learn-code, as a command, whether or not it is installed.
     const bin = path.join(run, 'bin');
     fs.mkdirSync(bin, { recursive: true });
-    fs.writeFileSync(path.join(bin, 'learn-code'), `#!/bin/sh\nexec "${process.execPath}" "${path.join(ROOT, 'bin', 'learn-code.mjs')}" "$@"\n`, { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'learn-code'), `#!/bin/sh\nexec "${process.execPath}" "${fileURLToPath(import.meta.resolve('learn-code/cli'))}" "$@"\n`, { mode: 0o755 });
     await withScratch(openRepo(repo, commit), (wt) => write({
       cwd: wt, run: ['learn-code trace:*', 'learn-code why:*'],
       env: { LEARN_CODE_TRACE_LOG: traces, PATH: `${bin}${path.delimiter}${process.env.PATH}`, BASH_DEFAULT_TIMEOUT_MS: '600000', BASH_MAX_TIMEOUT_MS: '900000' },

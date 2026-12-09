@@ -6,9 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fixtureRepo, cli } from './evidence-helpers.mjs';
-import { openRepo } from '../src/evidence/repo.mjs';
-import { checkAreas } from '../src/evidence/areas.mjs';
-import { checkLesson } from '../src/read.mjs';
+import { openRepo } from '../packages/core/src/evidence/repo.mjs';
+import { checkAreas } from '../packages/core/src/evidence/areas.mjs';
+import { checkLesson } from '../packages/media/src/read.mjs';
 
 const ADD = 'a=$1\nb=$2\necho $((a + b))\n';
 const TEST = 'out=$(sh add.sh 2 3)\nif [ "$out" = 5 ]; then echo "ok add"; else echo "FAIL add: expected 5, got $out"; exit 1; fi\n';

@@ -1,6 +1,6 @@
 # Evals: an agent teaching with the skill, on real repositories
 
-Unit tests (`npm test`) check the commands on small fixture repos. These check what matters in the end: an agent that follows `skills/learn-code/SKILL.md` on a real codebase asks before it explains, cites lines that exist, runs things instead of guessing, and lands on the facts a person verified by hand.
+Unit tests (`npm test`) check the commands on small fixture repos. These check what matters in the end: an agent that follows `packages/core/skills/learn-code/SKILL.md` on a real codebase asks before it explains, cites lines that exist, runs things instead of guessing, and lands on the facts a person verified by hand.
 
     npm run eval                           # every case whose repository is cloned here (claude must be on PATH)
     npm run eval -- --only why-otp-guard

@@ -1,0 +1,26 @@
+{
+  "name": "learn-code-media",
+  "version": "0.1.0",
+  "description": "Reading pages and narrated videos from real code, for learn-code.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "learn-code-media": "bin/learn-code-media.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "bin",
+    "src",
+    "player",
+    "pages",
+    "prompts",
+    "schema"
+  ],
+  "dependencies": {
+    "learn-code": "0.1.0",
+    "@inquirer/prompts": "8.8.0",
+    "playwright": "1.65.2"
+  }
+}

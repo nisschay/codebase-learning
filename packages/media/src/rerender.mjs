@@ -1,4 +1,4 @@
-// `learn-code render --run <slug or folder>`: voice, stills and video for a saved storyboard, without asking Claude.
+// `learn-code-media render --run <slug or folder>`: voice, stills and video for a saved storyboard, without asking Claude.
 // Useful after a player or voice change, or after editing storyboard.json by hand.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,9 +9,9 @@ import { limitsFor, DEFAULT_BRIEF } from './learning.mjs';
 import { layoutCheck } from './render.mjs';
 import { finish } from './finish.mjs';
 import { log } from './learn.mjs';
-import { UsageError } from './errors.mjs';
+import { UsageError } from 'learn-code/errors';
 
-const RENDER_USAGE = `usage: learn-code render --run <slug or folder> [--repo <path>] [--no-video] [--check-only]
+const RENDER_USAGE = `usage: learn-code-media render --run <slug or folder> [--repo <path>] [--no-video] [--check-only]
   Voices, checks and renders a saved storyboard again, without asking Claude: after editing storyboard.json, or after
   a change to the player or the voice. Only scenes whose words changed are voiced again.
   --run <slug|folder>  a run under ${RUNS}, or its folder
@@ -39,7 +39,7 @@ export async function rerender(argv) {
   if (!problems.length) problems.push(...await layoutCheck(prepare(sb, repo, {}, runs)));
   if (problems.length) {
     log(`${problems.length} problem(s):\n  - ` + problems.join('\n  - '));
-    if (!o['check-only']) throw new Error('fix storyboard.json (or run learn-code again with --revise) before rendering');
+    if (!o['check-only']) throw new Error('fix storyboard.json (or run learn-code-media again with --revise) before rendering');
     process.exitCode = 1;
     return;
   }
