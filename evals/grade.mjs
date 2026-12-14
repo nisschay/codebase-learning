@@ -64,7 +64,7 @@ export function receipts(reply, root, files) {
 const ending = (s) => s.trim().split(/\n\s*\n/).filter((p) => p.trim()).slice(-3).join('\n');
 const words = (s) => (s.match(/\S+/g) || []).length;
 
-// expect: { ran: [regex], ranSoFar: [regex] (this turn or an earlier one), notRan: [regex], receipts: <min valid>, asks: bool, maxWords: n, mentions: [regex] }
+// expect: { ran: [regex], ranSoFar: [regex] (this turn or an earlier one), notRan: [regex], receipts: <min valid>, asks: bool, maxWords: n, mentions: [regex], hides: [regex] }
 export function gradeTurn(t, expect = {}, { root, files, earlier = [] }) {
   const fails = [];
   if (t.error) fails.push(`the run ended with ${t.error}`);
@@ -75,8 +75,10 @@ export function gradeTurn(t, expect = {}, { root, files, earlier = [] }) {
   for (const r of rs.filter((x) => !x.ok)) fails.push(`receipt ${r.text} is not real: ${r.why}`);
   const valid = rs.filter((x) => x.ok).length;
   if (expect.receipts && valid < expect.receipts) fails.push(`${valid} real path:line receipts; expected at least ${expect.receipts}`);
+  if (expect.asks === false && ending(t.reply).trim().endsWith('?')) fails.push('a direct answer ended with a question');
   if (expect.asks && !ending(t.reply).includes('?')) fails.push('the reply does not end by asking the learner something');
   if (expect.maxWords && words(t.reply) > expect.maxWords) fails.push(`the reply is ${words(t.reply)} words; at most ${expect.maxWords} (ask first, explain after)`);
   for (const r of expect.mentions || []) if (!new RegExp(r, 'i').test(t.reply)) fails.push(`the reply never mentions /${r}/i`);
+  for (const r of expect.hides || []) if (new RegExp(r, 'i').test(t.reply)) fails.push(`the reply gave away /${r}/i`);
   return { pass: !fails.length, fails, receipts: rs, words: words(t.reply) };
 }

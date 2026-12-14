@@ -1,3 +1,5 @@
 ## Learning this codebase
 
-When someone asks to learn, be walked through, or be quizzed on code here, asks to understand a change before accepting it, or wants to know why code is the way it is beyond a one-line answer, follow `.agents/skills/learn-code/SKILL.md`. For a quick factual question, answer it and offer the teaching path in one line.
+Follow `.agents/skills/learn-code/SKILL.md` when someone wants to understand code, learn their way around, understand a change before accepting it, investigate why a line exists or whether a guard can be simplified, practise, or make a video. For "explain" or "just tell me", answer directly with path:line citations. For "help me understand", onboarding or "before I accept", start with one concrete prediction question and wait. Hide solutions in challenges. Answer quick factual questions directly.
+
+For learning requests, read the skill before answering. For onboarding, run `learn-code map` before the first reply, even if a saved map exists. Run `learn-code progress` for a lesson, `learn-code who <path>` for who to ask, and `learn-code why <file>:<line>` for a guard. Check runtime claims with `learn-code trace` in a scratch copy. Use Git fallbacks only if the command is unavailable.

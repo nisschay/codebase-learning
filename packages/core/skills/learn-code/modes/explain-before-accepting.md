@@ -1,19 +1,9 @@
-# Explain before accepting
+# Understand a change before accepting it
 
-For a change the learner did not write: an agent's output, a teammate's PR, a patch from the internet. People who use AI to generate code and then explain it keep their skills; people who accept it unread lose them, most of all at debugging. This branch is the explain step.
+1. Identify the actual version. For a local change, inspect `git status --short`, `git diff --cached` and `git diff`. Use `git diff HEAD` for the combined tracked result. Read relevant new files separately. For a commit use `git show <sha>`. For a PR read the diff, base and head SHAs. Never assume the current checkout matches.
+2. Follow one user action through the changed condition. Read callers, sibling implementations and tests. Identify what a user would notice before and after. Look for a missed copy, changed default, cancellation, retry, duplicate write or failure path. Prioritize the most consequential one.
+3. For "before I accept" or "help me understand", the first reply should name the affected behaviors, including any unrelated change hidden alongside the main change. Ask a prediction about that easily missed change and stop before explaining it. In Explain give the answer. In Challenge give the old requirement and a failing scenario without the patch.
+4. Verify the selected version. Use `learn-code trace "<command>" --staged` for the index or `--working` for all saved tracked changes. Add `--include 'relative/new file'` per relevant untracked file, never credentials. Local snapshots write objects to the local Git store. For a PR or commit use `--ref <exact-sha>`. Confirm the output identifies the right version. Compare the same test on the base with `--ref <base-sha>` where possible. Check a real value with a probe. Use `--baseline` with an edit to check whether the selected version's tests would catch a regression. A baseline is the selected code before the experiment, not the previous commit.
+5. Finish with the behavior change, why it matters, the test result and remaining uncertainty. If the change has a real defect, show the reproducer and the smallest missing test. Never equate a quiz result with merge approval.
 
-## Steps
-
-1. Read the whole diff yourself: `git diff` (uncommitted), `git diff --staged`, `git diff main...HEAD`, `git show <commit>` or `gh pr diff <n>`. Pick the 2 to 4 places where a reader is most likely to be wrong about behaviour: a removed or changed check, a changed condition or default, a feature flag and where it is read, money, auth, data writes, concurrency, error handling, retries; in app code also lifecycle effects, saved state, permissions, navigation and analytics events. When the same rewrite is made in several files, search for a copy of the old form that was left behind: ask whether it was missed.
-2. Find the tests that exercise each place (read the test files; search for the changed names).
-3. Ask the learner, one at a time, about those places:
-   - "Given input X, what does this return?" (pick a real edge case: empty, duplicate, timeout)
-   - "Why is this branch here? What breaks without it?"
-   - "If `<dependency>` fails here, what does the user see?"
-   - "What test would catch a regression in this line?"
-4. Check every answer by running it, not by reading harder: `learn-code trace "<the test command>" --probe ...` for the values, `--edit '<file>:<line>=<a throw or error result>'` for "if it fails", and `--edit '<file>:<lines>=<the old code>' --baseline` for "would a test catch a regression". A vague answer is not a right answer; probe until you know.
-5. If an answer exposes a real problem in the change (not just a gap in the learner), say so with the receipt and suggest the fix or the missing test. "Reverting this line fails no test" is such a finding.
-
-## Done when
-
-The learner has answered every flagged place correctly in their own words, or the change has been fixed where it was wrong. Then they can accept it. Report: what they understood, what was fixed, what is still untested.
+Without the CLI, read both versions. For a trusted committed revision use a detached scratch worktree. If the exact patch cannot be run, label the review as inspection only. Never use HEAD results to certify a local diff.

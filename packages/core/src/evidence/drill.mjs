@@ -9,7 +9,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { HOME } from '../paths.mjs';
-import { openRepo, parseLocation, run, repoFolder } from './repo.mjs';
+import { Repo, openRepo, parseLocation, repoFolder } from './repo.mjs';
 import { UsageError } from '../errors.mjs';
 import { parseOps, applyOps, runOnce, failLines } from './probe.mjs';
 import { withScratch, linkLocal, runBounded } from './scratch.mjs';
@@ -18,6 +18,7 @@ import { code, plural, clipLines, table } from './md.mjs';
 
 const DRILL_USAGE = `usage: learn-code drill plant "<test command>" --bug '<file>:<start>[-<end>]=<code>' --bug ... [--level easy|medium|hard]
                           [--cwd <folder>] [--repo .] [--ref HEAD] [--timeout 300]
+       learn-code drill replay "<test command>" --fix <commit> --test-file <path> [--test-file ...] [--repo .]
        learn-code drill guess <id> --at <file>:<line>[-<end>]
        learn-code drill check <id>
        learn-code drill reveal <id> [--hints <0-5>]
@@ -25,6 +26,7 @@ const DRILL_USAGE = `usage: learn-code drill plant "<test command>" --bug '<file
   plant   tries each --bug (two or three, in the part being learned) in random order and plants the first one that
           makes the command fail only with it, in a copy of the code the learner debugs. Prints the symptom only:
           which candidate was planted is not shown, to you or to them.
+  replay  copies the first parent plus selected test changes. The fixed version must pass and the copy must fail.
   guess   whether the learner's line is where the bug is (right lines, right file, or neither); recorded
   check   runs the command in the copy as the learner has changed it: fixed or not, and their diff
   reveal  the planted change, the learner's guesses and fix, recorded in their progress (--hints: how many you gave)
@@ -35,7 +37,7 @@ const drillsDir = (repo) => path.join(DIR, repo.identity());
 const metaFile = (repo, id) => path.join(drillsDir(repo), `${id}.json`);
 
 function loadDrill(repo, id) {
-  if (!id) throw new UsageError('name the drill: learn-code drill list shows them');
+  if (!/^d[0-9]+$/.test(id || '')) throw new UsageError('name the drill: learn-code drill list shows them');
   try { return JSON.parse(fs.readFileSync(metaFile(repo, id), 'utf8')); } catch { throw new UsageError(`no drill ${id} for this repository; learn-code drill list shows them`); }
 }
 const saveDrill = (repo, d) => { fs.mkdirSync(drillsDir(repo), { recursive: true }); fs.writeFileSync(metaFile(repo, d.id), JSON.stringify(d, null, 2) + '\n'); };
@@ -55,19 +57,67 @@ function verdict(before, result) {
 }
 
 // A copy of the commit with the bug in it, as a new repository whose only commit already contains the bug.
-function makeCopy(repo, d, text) {
+function makeCopy(repo, d, prepare) {
   const dir = path.join(drillsDir(repo), d.id, path.basename(repo.root));
-  fs.rmSync(path.dirname(dir), { recursive: true, force: true });
-  fs.mkdirSync(dir, { recursive: true });
-  execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['-C', repo.root, 'archive', repo.commit], { maxBuffer: 1 << 30 }) });
-  fs.writeFileSync(path.join(dir, d.bug.file), text);
-  const g = (...a) => execFileSync('git', ['-C', dir, ...a], { stdio: 'ignore' });
-  g('init', '-q');
-  g('add', '-A');
-  g('-c', 'user.name=learn-code', '-c', 'user.email=learn-code@localhost', 'commit', '-qm', `${path.basename(repo.root)} at ${repo.commit.slice(0, 10)}, for drill ${d.id}`);
-  linkLocal(repo.root, dir, repo.files());
-  return dir;
+  fs.mkdirSync(drillsDir(repo), { recursive: true });
+  fs.mkdirSync(path.dirname(dir));
+  try {
+    fs.mkdirSync(dir);
+    execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['-C', repo.root, 'archive', repo.commit], { maxBuffer: 1 << 30 }) });
+    prepare(dir);
+    const g = (...a) => execFileSync('git', ['-C', dir, ...a], { stdio: 'ignore' });
+    g('init', '-q');
+    g('add', '-f', '-A');
+    g('-c', 'user.name=learn-code', '-c', 'user.email=learn-code@localhost', 'commit', '-qm', `${path.basename(repo.root)} at ${repo.commit.slice(0, 10)}, for drill ${d.id}`);
+    linkLocal(repo.root, dir, repo.files());
+    return dir;
+  } catch (e) {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true });
+    throw e;
+  }
 }
+
+// Replay a fix from the first parent, carrying only the explicitly chosen test changes.
+// Prove the failure in the very copy the learner gets, with no solution in its git history.
+async function replay(repo, cmd, { tests, cwd, level, timeoutSec }) {
+  const parent = repo.gitOk('rev-parse', '--verify', repo.commit + '^1');
+  if (!parent) throw new UsageError('The fix needs a locally available parent commit.');
+  const base = new Repo(repo.root, parent, 'before the fix');
+  if (!tests.length) throw new UsageError('Choose the regression tests with --test-file <file>');
+  const paths = tests.map(f => ':(literal)' + f);
+  for (const [i, file] of tests.entries()) {
+    if (!repo.has(file) || !repo.git('ls-tree', repo.commit, '--', paths[i]).startsWith('100') ||
+        !repo.git('diff', '--name-only', parent, repo.commit, '--', paths[i])) {
+      throw new UsageError('Expected a new or changed regular test file in the fix: ' + file);
+    }
+  }
+  const before = await withScratch(repo, wt => runOnce(cmd, wt, cwd, timeoutSec, repo.root));
+  if (before.code !== 0 || before.timedOut) throw new UsageError('The fixed version must pass first.\n' + clipLines(before.output, 12));
+  const d = { id: nextId(repo), created: today(), root: repo.root, commit: parent, fix: repo.commit, tests, cmd, cwd, timeoutSec, level, status: 'open', guesses: [], checks: [] };
+  const patch = execFileSync('git', ['-C', repo.root, 'diff', '--binary', '--no-renames', '--no-ext-diff', parent, repo.commit, '--', ...paths]);
+  d.copy = makeCopy(base, d, dir => {
+    execFileSync('git', ['apply', '--whitespace=nowarn', '-'], { cwd: dir, input: patch });
+  });
+  try {
+    d.start = copyGit(d, 'rev-parse', 'HEAD');
+    const result = await runOnce(cmd, d.copy, cwd, timeoutSec, repo.root);
+    result.failLines = failLines(before, result);
+    const reason = verdict(before, result);
+    if (reason || result.code === 127) throw new UsageError('The old code must fail a regression test. ' + (reason || 'Command missing.'));
+    if (copyGit(d, 'diff', '--name-only', d.start)) throw new UsageError('The test changed tracked files. Choose a clean test command.');
+    d.symptom = result.failed.length ? result.failed : result.failLines;
+    saveDrill(repo, d);
+    return [`# Replay ${d.id}`, '', `Practice copy: ${d.copy}`, `Run ${cmd}${cwd ? ' in ' + cwd : ''}.`,
+      'The same command passes after the historical fix. Diagnose this failure in the copy.', '',
+      ...d.symptom.slice(0, 6), '', `Check with learn-code drill check ${d.id} from the original repository. Use learn-code drill reveal ${d.id} when ready.`, ''].join('\n');
+  } catch (e) {
+    fs.rmSync(path.dirname(d.copy), { recursive: true, force: true });
+    throw e;
+  }
+}
+
+const copyGit = (d, ...args) => execFileSync('git', ['-C', d.copy, ...args], { encoding: 'utf8' }).trim();
+const nextId = repo => 'd' + (listDrills(repo).reduce((n, x) => Math.max(n, +x.id.slice(1)), 0) + 1);
 
 async function plant(repo, cmd, { bugs, cwd, level, timeoutSec }) {
   if (bugs.length < 2) throw new UsageError('give two or three --bug candidates in the part being learned, so the planted one is not known in advance');
@@ -95,13 +145,13 @@ async function plant(repo, cmd, { bugs, cwd, level, timeoutSec }) {
   const counts = Object.entries(tried.reduce((m, t) => ({ ...m, [t]: (m[t] || 0) + 1 }), {})).map(([k, n]) => `${n} ${k}`).join(', ');
   if (!found.c) return `# No drill planted\n\nNone of the ${plural(cands.length, 'candidate')} made a test fail only with it (${counts}). Write bugs the tests this command runs would catch: change a condition, a boundary, an order or a default in code those tests reach, keep the code valid, and plant again.\n`;
   const { c, before, result } = found;
-  const id = 'd' + (listDrills(repo).reduce((n, x) => Math.max(n, +x.id.slice(1)), 0) + 1);
+  const id = nextId(repo);
   const newly = result.failed.filter((t) => !before.failed.includes(t));
   const d = { id, created: today(), root: repo.root, commit: repo.commit, cmd, cwd, timeoutSec, level, status: 'open', candidates: cands.length,
     bug: { file: c.op.file, start: c.op.start, end: c.op.end, code: c.op.code, was: c.op.lines.slice(c.op.start - 1, c.op.end), now: c.op.applied },
     symptom: { failed: newly, failLines: result.failLines, tail: result.output.trimEnd().split('\n').slice(-30).join('\n'), seconds: result.seconds },
     guesses: [], checks: [] };
-  d.copy = makeCopy(repo, d, c.text);
+  d.copy = makeCopy(repo, d, dir => fs.writeFileSync(path.join(dir, d.bug.file), c.text));
   saveDrill(repo, d);
   const out = [`# Drill ${id} planted`, '',
     `One of your ${plural(cands.length, 'candidate')}, tried in random order, is now in a copy of the code${tried.length > 1 ? ` (the others tried first: ${counts.replace(/, 1 planted|1 planted, |1 planted/, '')})` : ''}. Which one is not shown, here or anywhere the learner can see before \`drill reveal\`.`, '',
@@ -135,11 +185,14 @@ function guess(repo, d, at) {
 
 async function check(repo, d) {
   if (!fs.existsSync(d.copy)) throw new UsageError(`the copy for ${d.id} is gone (${d.copy})`);
+  if (d.fix && copyGit(d, 'diff', '--name-only', d.start, '--', ...d.tests.map(f => ':(literal)' + f))) {
+    throw new UsageError('Restore the original test files before checking the repair.');
+  }
   const r = await runBounded(d.cmd, { cwd: path.join(d.copy, d.cwd || ''), timeoutSec: d.timeoutSec || 300, root: repo.root });
-  const diff = run('git', ['-C', d.copy, 'diff', '--', '.']).out.trim();
+  const diff = copyGit(d, 'diff', d.start || 'HEAD', '--', '.');
   const fixed = r.code === 0 && !r.timedOut;
   d.checks.push({ date: today(), fixed, changed: !!diff });
-  if (fixed && diff) d.status = d.status === 'open' ? 'fixed' : d.status;
+  if (d.status !== 'revealed') d.status = fixed && diff ? 'fixed' : 'open';
   saveDrill(repo, d);
   const out = [`# Drill ${d.id}: check`, '', fixed ? (diff ? `**Fixed: \`${d.cmd}\` passes in the copy with their change.**` : `**The command passes, but nothing in the copy changed.** It should fail there; run it again or check the copy is the one they edited.`) :
     `**Not fixed yet: \`${d.cmd}\` still ${r.timedOut ? 'hangs' : `fails (exit code ${r.code})`}.**`, ''];
@@ -151,12 +204,16 @@ async function check(repo, d) {
 }
 
 function reveal(repo, d, hints) {
-  const found = d.guesses.some((g) => g.result === 'hit');
-  const fixed = d.checks.some((c) => c.fixed && c.changed);
-  const loc = `${d.bug.file}:${d.bug.start}${d.bug.end > d.bug.start ? '-' + d.bug.end : ''}`;
-  const out = [`# Drill ${d.id}: the planted bug`, '', `At ${loc} (committed line numbers), ${d.bug.now.length ? 'this' : 'these lines were deleted'}:`, '',
-    code([...d.bug.was.map((l) => '- ' + l), ...d.bug.now.map((l) => '+ ' + l)].join('\n'), 'diff'), '',
-    `- Guesses: ${d.guesses.length ? d.guesses.map((g) => `${g.at} (${g.result})`).join(', ') : 'none'}`,
+  const found = d.fix ? null : d.guesses.some((g) => g.result === 'hit');
+  const last = d.checks.at(-1);
+  const fixed = Boolean(last?.fixed && last.changed);
+  const loc = d.fix ? 'fix ' + d.fix.slice(0, 10) : `${d.bug.file}:${d.bug.start}${d.bug.end > d.bug.start ? '-' + d.bug.end : ''}`;
+  const answer = d.fix ? [`# Replay ${d.id}: the original repair (${d.fix})`, '',
+    code(clipLines(repo.git('diff', d.commit, d.fix, '--', ...d.tests.map(f => ':(exclude,literal)' + f)), 100), 'diff'),
+    'Compare behavior and tradeoffs. A different implementation can be correct.', ''] :
+    [`# Drill ${d.id}: the planted bug`, '', `At ${loc} (committed line numbers), ${d.bug.now.length ? 'this' : 'these lines were deleted'}:`, '',
+    code([...d.bug.was.map((l) => '- ' + l), ...d.bug.now.map((l) => '+ ' + l)].join('\n'), 'diff'), ''];
+  const out = [...answer, `- Guesses: ${d.guesses.length ? d.guesses.map((g) => `${g.at} (${g.result})`).join(', ') : 'none'}`,
     `- Fixed in the copy: ${fixed ? 'yes' : 'no'}${hints === null ? '' : `; hints given: ${hints}`}`, '',
     'Close it: what kind of bug is it (a wrong condition, a boundary, an order, a default, a missing guard...), which test or review would have caught it sooner, and where else in this code the same kind could hide.'];
   if (d.status !== 'revealed') {
@@ -175,24 +232,27 @@ function reveal(repo, d, hints) {
 export async function drillCommand(argv) {
   const sub = argv[0];
   if (!sub || sub === '--help' || sub === '-h') return console.log(DRILL_USAGE);
-  if (!['plant', 'guess', 'check', 'reveal', 'list', 'clean'].includes(sub)) throw new UsageError(`unknown drill command ${sub}`);
+  if (!['plant', 'replay', 'guess', 'check', 'reveal', 'list', 'clean'].includes(sub)) throw new UsageError(`unknown drill command ${sub}`);
   let o;
   try {
     o = parseArgs({ args: argv.slice(1), strict: true, allowPositionals: true, options: {
+      fix: { type: 'string' }, 'test-file': { type: 'string', multiple: true },
       repo: { type: 'string' }, ref: { type: 'string' }, bug: { type: 'string', multiple: true }, level: { type: 'string' }, cwd: { type: 'string' },
       timeout: { type: 'string' }, at: { type: 'string' }, hints: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   } catch (e) { throw new UsageError(e.message); }
   const v = o.values;
   if (v.help) return console.log(DRILL_USAGE);
-  const repo = openRepo(v.repo || '.', v.ref || 'HEAD');
+  if (sub === 'replay' && (!v.fix || v.ref)) throw new UsageError('drill replay needs --fix <commit> instead of --ref');
+  const repo = openRepo(v.repo || '.', v.fix || v.ref || 'HEAD');
 
-  if (sub === 'plant') {
-    if (o.positionals.length !== 1) throw new UsageError('drill plant takes one quoted test command, e.g. learn-code drill plant "npm test -- retry" --bug ... --bug ...');
+  if (sub === 'plant' || sub === 'replay') {
+    if (o.positionals.length !== 1) throw new UsageError('drill ' + sub + ' takes one quoted test command');
     const level = v.level || 'medium';
     if (!['easy', 'medium', 'hard'].includes(level)) throw new UsageError('--level is easy, medium or hard');
     const timeoutSec = v.timeout ? Number(v.timeout) : 300;
     if (!(timeoutSec > 0)) throw new UsageError('--timeout must be a number of seconds');
     const cwd = repoFolder(repo, v.cwd);
+    if (sub === 'replay') return process.stdout.write(await replay(repo, o.positionals[0], { tests: v['test-file'] || [], cwd, level, timeoutSec }));
     return process.stdout.write(await plant(repo, o.positionals[0], { bugs: v.bug || [], cwd, level, timeoutSec }));
   }
   if (sub === 'list') {
@@ -207,6 +267,7 @@ export async function drillCommand(argv) {
   }
   const d = loadDrill(repo, o.positionals[0]);
   if (sub === 'guess') {
+    if (d.fix) throw new UsageError('Historical fixes can span multiple files. Use drill check to test your repair.');
     if (!v.at) throw new UsageError('drill guess needs --at <file>:<line>[-<end>]');
     return process.stdout.write(guess(repo, d, v.at));
   }
@@ -218,6 +279,6 @@ export async function drillCommand(argv) {
 
 // For `learn-code progress`: the drills this learner finished.
 export function drillRows(drills = []) {
-  return drills.map((x) => [x.date, x.at, x.level, x.found ? 'yes' : 'no', x.fixed ? 'yes' : 'no', x.hints ?? '?', x.guesses]);
+  return drills.map((x) => [x.id, x.date, x.at, x.level, x.found == null ? '-' : x.found ? 'yes' : 'no', x.fixed ? 'yes' : 'no', x.hints ?? '?', x.guesses]);
 }
-export const DRILL_HEADERS = ['date', 'bug at', 'level', 'found', 'fixed', 'hints', 'guesses'];
+export const DRILL_HEADERS = ['drill', 'date', 'bug at', 'level', 'found', 'fixed', 'hints', 'guesses'];

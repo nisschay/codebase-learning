@@ -4,10 +4,10 @@ Understanding someone else's change, and its reason, is the main difficulty in c
 
 ## Walking through a PR or stack
 
-1. Get the change: `gh pr view <n> --json title,body,baseRefName,headRefName,files,commits`, then the diff. For a stack, follow the base branches down to the trunk and go bottom up.
+1. Get the change: `gh pr view <n> --json title,body,baseRefName,headRefName,baseRefOid,headRefOid,files,commits`, then the diff. For a stack, record each PR number, base and head revision. Follow the base branches down to the trunk and go bottom up. Preserve an explicit list even if earlier PRs merged. For a repeat walkthrough compare the previous heads with the current ones.
 2. Start with the why: the PR description and linked issue. Ask the learner what they expect the diff to contain before showing it.
 3. Go file by file in dependency order (data and types first, then logic, then callers, then tests), not alphabetically. For each part: what changed, why, and what the reader should check. For a line whose reason is unclear, `learn-code why <file>:<line>` gives its history.
-4. Run the explain-before-accepting gate ([explain-before-accepting.md](explain-before-accepting.md)) on the riskiest places.
+4. Use [before accepting](explain-before-accepting.md) for the riskiest behavior in the requested mode.
 
 ## Practising review (review replay)
 

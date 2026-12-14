@@ -7,6 +7,8 @@
     "node": ">=22"
   },
   "scripts": {
+    "setup": "npm install --global --install-links ./packages/core && node packages/core/bin/learn-code.mjs install --personal",
+    "setup:video": "npm install --global --install-links ./packages/core ./packages/media && node packages/core/bin/learn-code.mjs install --personal && npx --yes --package playwright@1.65.2 playwright install chromium && learn-code-media doctor",
     "test": "node --test test/*.test.mjs",
     "lint": "eslint .",
     "check": "npm run lint && npm test",

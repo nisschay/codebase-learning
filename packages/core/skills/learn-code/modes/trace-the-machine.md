@@ -1,25 +1,9 @@
-# Trace the machine
+# Follow one input
 
-Most misconceptions are about what the machine does: state, references, ordering. Real systems fail where those meet: shared state, async, transactions, retries and error handling.
+Start with a specific user action, request ID or test input. Read the entry point and follow it to the visible result. Across repositories, confirm the client call and server route match. Stop at an unavailable boundary and say what evidence is missing.
 
-## Concept scan
+When explaining or after the first prediction, show a short ordered path with clickable file and line links. For each important handoff give the input, state change, owner of the state, and output. Distinguish reading the code from observing a run. Skip familiar steps. Where order matters, include an annotated sequence diagram if useful.
 
-Read the part with the learner's question in mind and list the risky concepts it relies on, each with its `path:line`: async work (concurrent, fire-and-forget, bridging sync and async), threads and locks, transactions and database sessions, retries and timeouts, caches, and shared mutable state that something actually changes; in an app also lifecycle effects, UI state, state that must survive process death or a reload, navigation and deep links, and permissions. Name the places where two of them meet. Ask the learner which they are least sure of, and probe those 2 or 3.
+In Teach, pause at one consequential decision. Ask what survives a timeout, duplicate request, cancellation or restart. Verify with [an experiment](experiments.md) using two or three probes in the same run. Show the actual values beside the prediction. In Explain, give the result directly.
 
-## Trace
-
-1. Pick a real code path, a test that drives it (read the tests; the build files say how to run one), and 2 to 4 lines worth stopping at.
-2. The learner steps through it and writes, at each stop: the values that matter, which objects are shared, and what has been committed or sent.
-3. Check against reality with one probe per stop, written in the file's language, printing what the learner predicted: `learn-code trace "<test command>" --probe '<file>:<line>=<print>' --probe ...`. Print the thread or task too when ordering matters. Compare line by line with the learner's trace. A probe that **never printed** is a finding too: the test does not go where the learner thought (or the runner hid the output; check that first).
-
-## Failure injection
-
-Find the real calls to the network, a database, a queue or a file, and the handler around each. Make one fail with `--edit '<file>:<line>=<a throw or error result in the file's language>'`, make it slow with a sleep, or make it return a wrong answer. The learner predicts which handler runs and what the test (and the user) sees, then you run it. In code that can be cancelled (coroutines, tasks, promises with abort), ask about every handler that would also catch the cancellation: what happens when the user leaves mid-call? Most severe production failures come from error paths that were never exercised, so favour those.
-
-## Without the command
-
-Trace with prints or a debugger in a scratch worktree (main skill), and inject a failure the same way, in the scratch worktree only.
-
-## Done when
-
-The learner's trace matched the real run, and they predicted the outcome of at least one injected failure before seeing it.
+To teach a general pattern, name it, point to its implementation and explain which problem it solves. Compare a familiar alternative, identify where the analogy breaks, and try a new example in a sibling path. If the project has no such example, say so. Label any constructed example clearly.

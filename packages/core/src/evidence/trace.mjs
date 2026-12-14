@@ -6,10 +6,11 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { openRepo, repoFolder } from './repo.mjs';
 import { UsageError } from '../errors.mjs';
+import { snapshot } from './snapshot.mjs';
 import { probeRun, renderProbe, MARK } from './probe.mjs';
 
 const TRACE_USAGE = `usage: learn-code trace "<command>" [--probe '<file>:<line>=<code>']... [--edit '<file>:<start>[-<end>]=<code>']...
-                        [--baseline] [--cwd <folder>] [--repo .] [--ref HEAD] [--timeout 300] [--show 8]
+                        [--baseline] [--cwd <folder>] [--repo .] [--ref HEAD | --staged | --working [--include <file>]] [--timeout 300] [--show 8]
   Runs <command> (a shell command, usually the repo's own test command narrowed to one test) in a scratch worktree of
   the commit with your lines added or replaced, shows what happened, and removes the worktree. You write the lines in
   the file's own language; learn-code never parses code.
@@ -23,17 +24,21 @@ const TRACE_USAGE = `usage: learn-code trace "<command>" [--probe '<file>:<line>
       Python  --probe 'billing/charge.py:88=print("${MARK}", repr(amount), flush=True)'
   --edit '<file>:<start>[-<end>]=<code>'   replace those lines with <code>; empty code deletes them. Make a dependency
                                    fail (a throw, an error result), remove a guard, or try a change. Repeatable.
-  --baseline   run the command first as committed, then with the changes, and report what fails only with them
+  --baseline   run the selected version first unchanged, then with the edits, and report what fails only with them
                (Chesterton's fence: --edit '<file>:<start>-<end>=' --baseline shows what depends on those lines)
   --cwd        run the command from this folder of the repository instead of its root
 
-  Line numbers are the committed file's. Code without its own indentation takes the line's. Quote the code with
+  --staged tests the index. --working tests tracked files as saved, including staged additions.
+  --include adds a single untracked, non-ignored file to --working (repeatable). These snapshots write
+  local git objects without moving HEAD. Omit probes and edits to run the command unchanged.
+  Line numbers are relative to the chosen version. Code without its own indentation takes the line's. Quote the code with
   single quotes in the shell, and use \\n inside $'...' for several lines.`;
 
 export async function traceCommand(argv) {
   let o;
   try {
     o = parseArgs({ args: argv, strict: true, allowPositionals: true, options: {
+      staged: { type: 'boolean' }, working: { type: 'boolean' }, include: { type: 'string', multiple: true },
       repo: { type: 'string' }, ref: { type: 'string' }, probe: { type: 'string', multiple: true }, edit: { type: 'string', multiple: true },
       baseline: { type: 'boolean' }, cwd: { type: 'string' }, timeout: { type: 'string' }, show: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   } catch (e) { throw new UsageError(e.message); }
@@ -44,7 +49,11 @@ export async function traceCommand(argv) {
   if (!(timeoutSec > 0)) throw new UsageError('--timeout must be a number of seconds');
   const show = v.show ? Number(v.show) : 8;
   if (!(show > 0)) throw new UsageError('--show must be a positive number');
-  const repo = openRepo(v.repo || '.', v.ref || 'HEAD');
+  if ([v.staged, v.working, v.ref !== undefined].filter(Boolean).length > 1) throw new UsageError('choose one of --ref, --staged or --working');
+  if (v.include && !v.working) throw new UsageError('--include requires --working');
+  if (v.baseline && !v.probe && !v.edit) throw new UsageError('--baseline needs a probe or edit to compare');
+  const base = openRepo(v.repo || '.', v.ref || 'HEAD');
+  const repo = v.working || v.staged ? snapshot(base, v.working, v.include) : base;
   const r = await probeRun(repo, { cmd: o.positionals[0], cwd: repoFolder(repo, v.cwd), probes: v.probe || [], edits: v.edit || [], baseline: !!v.baseline, timeoutSec });
   process.stdout.write(renderProbe(r, { showN: show }));
   const id = logRun(r, process.env.LEARN_CODE_TRACE_LOG);

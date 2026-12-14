@@ -11,18 +11,19 @@ const help = `learn-code <command>
 Tools for a teaching agent (git, the repo's own commands and a scratch copy; any language; each prints markdown):
   map       what is in the repo, the team's guides, the build and CI files, the files that change most, who knows what
   why       learn-code why <file>:<line>[-<end>]   the commits, PRs, reviews, issues and people behind some lines
-  trace     learn-code trace "<command>" --probe '<file>:<line>=<code>' [--edit ...] [--baseline]
+  trace     learn-code trace "<command>" [--working | --staged | --ref <sha>] --probe '<file>:<line>=<code>' [--edit ...] [--baseline]
             your lines added to a scratch copy, the repo's command run there: real values, real failures
   who       learn-code who <file>:<lines> | <folder>/   who to ask about some code
   areas     learn-code areas [set <file> | rate --know <ids> --fuzzy <ids>]   the repo's areas and what the learner knows
   drill     learn-code drill plant "<test command>" --bug ... --bug ...   a bug hidden in a copy of the code to find and fix
-  progress  learn-code progress [add ...]   this learner's calibration checks (confidence against score), areas and drills
+            learn-code drill replay "<command>" --fix <sha> --test-file <path>   practise a past fix
+  progress  learn-code progress [note "<takeaway>" | add ...]   this learner's calibration checks (confidence against score), areas and drills
 
 When one of them is wrong or leaves something out:
   feedback  learn-code feedback add --command <name> --note "..."   recorded locally, read by whoever improves learn-code
 
 Setup:
-  install   add the learning skill and the AGENTS.md / CLAUDE.md snippet:  learn-code install --repo <path> | --global
+  install   learn-code install --personal   (skill only) | --repo <path> | --global
   doctor    check Node.js, git and GitHub CLI
 
 Videos and reading pages: install the separate learn-code-media package and run learn-code-media --help.

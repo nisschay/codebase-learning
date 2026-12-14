@@ -9,7 +9,7 @@ import { openRepo, lineCount } from 'learn-code/repo';
 import { activeKnowers, lineLink } from 'learn-code/who';
 import { buildPage, openBrowser } from './pages.mjs';
 
-const SECTIONS = { glance: [3, 4], standard: [5, 8], deep: [9, 14] };
+const SECTIONS = { short: [2, 3], glance: [3, 4], standard: [5, 8], deep: [9, 14] };
 const MAX_LINES = 40, NOTE_LINES = 12;
 
 const str = (maxLength) => ({ type: 'string', maxLength });
