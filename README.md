@@ -8,6 +8,8 @@ Learn the project you work on, inside Codex or Claude Code. Follow a feature, ch
 | Teach | “Follow one message from the send button to the server. Let me predict what happens if it times out.” |
 | Challenge | “Give me a past bug from this repo. Hide the fix until I try.” |
 
+See [npm installation and release status](docs/install.md).
+
 ## Install once
 
 From this folder with Node.js 22+, npm and Git, choose one command.
@@ -28,6 +30,8 @@ For the skill alone run `node packages/core/bin/learn-code.mjs install --persona
 [Pick one of four real Python bugs](docs/practice.md). Start with a function that ran five times after retries were switched off. Or ask for a past bug in your own project. Without a project, try “Challenge me on cache expiry with a small example.”
 
 Prefer to read a change first? [Review a proposed edit or follow a feature across three PRs](docs/walkthroughs.md).
+
+For a feature spanning projects, ask for a guided lesson across your local client and server repositories. The agent can save a lesson with pinned source links and resume one question at a time.
 
 ## What changed?
 

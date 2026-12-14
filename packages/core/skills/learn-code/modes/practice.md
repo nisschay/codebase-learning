@@ -14,6 +14,9 @@ Without the CLI, use a separate temporary export of the parent with only the sel
 
 ## A public project
 
+Run learn-code practice list to see the shipped library, show <id> for a symptom and setup, then start <id> --repo <clone> to create the verified exercise. Never reveal the implementation before the learner tries.
+
+
 Use a trusted local clone, or offer to fetch the requested public repository separately. Keep private code out of public exercises. A verified starting point is jd/tenacity PR 645 in a clone with its Python test dependencies. From that clone run:
 
     learn-code drill replay "python -m pytest -q tests/test_tenacity.py::TestEnabled --junitxml=result.xml" --fix 26f719dc73d3c5612b9c1b8d18a7883837790ad8 --test-file tests/test_tenacity.py

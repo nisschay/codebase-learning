@@ -68,3 +68,15 @@ Keep the copy for as long as you like. Running `learn-code drill clean d1` perma
 ## Try another project
 
 Ask the skill to find a focused historical fix with a regression test. It needs the commit and its first parent locally. Pass each changed test or fixture with a separate `--test-file`. The tool applies the entire selected file change, so keep implementation files out. Choose a command that runs the same behavior on both versions. Reject build errors, missing dependencies or flaky tests as practice material. If no suitable fix exists, ask for a planted bug instead.
+
+## Choose by name
+
+The library is included in the core npm package. From a prepared Tenacity clone, choose a symptom and start it.
+
+```sh
+learn-code practice list
+learn-code practice show missing-pause
+learn-code practice start missing-pause --repo .
+```
+
+The command verifies both versions before creating the exercise. It does not download repositories or install their dependencies.

@@ -22,6 +22,7 @@ Switch immediately when asked. A specific output request (a video, a page or a n
 | Goal | Guide |
 | --- | --- |
 | Get started, run the project, find owners | [First day](modes/first-day.md) |
+| Follow a feature across repositories | [Across repositories](modes/multi-repo.md) |
 | Follow a feature, understand a pattern, compare systems | [Follow one input](modes/trace-the-machine.md) |
 | Understand AI-written code or a local diff | [Before accepting](modes/explain-before-accepting.md) |
 | Understand or practise reviewing a PR or stack | [Review](modes/review-a-change.md) |

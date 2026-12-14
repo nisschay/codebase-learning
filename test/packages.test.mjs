@@ -32,6 +32,9 @@ test('packed core works alone; packed media renders using only shipped assets an
   };
   const cli = path.join(core, 'bin/learn-code.mjs');
   assert.match(run(cli, ['--help']), /Tools for a teaching agent/);
+  assert.match(run(cli, ['practice', 'list']), /missing-pause/);
+  assert.match(run(cli, ['practice', 'show', 'missing-pause']), /one-second pause/);
+  assert.match(run(cli, ['walkthrough', '--help']), /plan.json/);
   const repo = tempRepo({ 'app/service.py': SERVICE });
   t.after(repo.cleanup);
   run(cli, ['install', '--repo', repo.dir]);
