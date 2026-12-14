@@ -25,7 +25,9 @@ For the skill alone run `node packages/core/bin/learn-code.mjs install --persona
 
 ## Try a real bug
 
-A Python library retried a failing function even when retries were disabled. [Try the Tenacity exercise](docs/practice.md) or ask for a similar bug in your own project. Without a project, try “Challenge me on cache expiry with a small example.”
+[Pick one of four real Python bugs](docs/practice.md). Start with a function that ran five times after retries were switched off. Or ask for a past bug in your own project. Without a project, try “Challenge me on cache expiry with a small example.”
+
+Prefer to read a change first? [Review a proposed edit or follow a feature across three PRs](docs/walkthroughs.md).
 
 ## What changed?
 
