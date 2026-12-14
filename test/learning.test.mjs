@@ -83,6 +83,7 @@ test('replay a real fix with its regression test and allow an independent soluti
 test('personal setup and Markdown notes leave the project and global instructions alone', t => {
   const r = project(t, { 'app.sh': 'true' });
   for (let i = 0; i < 2; i++) r.ok('install');
+  assert.equal(r.call('install', '--repo', '', '--force').code, 2);
   r.ok('install', '--force');
   for (const host of ['.agents', '.claude']) assert.ok(fs.existsSync(path.join(r.home, host, 'skills/learn-code/SKILL.md')));
   assert.ok(!fs.existsSync(path.join(r.home, '.claude/CLAUDE.md')));

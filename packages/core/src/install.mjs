@@ -97,7 +97,8 @@ export function install(argv, { log = console.log, home = os.homedir() } = {}) {
   let o;
   try { o = parseArgs({ args: argv, strict: true, options: { personal: { type: 'boolean' }, repo: { type: 'string' }, global: { type: 'boolean' }, force: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } }).values; } catch (e) { throw new UsageError(e.message); }
   if (o.help) return log(INSTALL_USAGE);
-  if (!o.repo && !o.global && !o.personal) o.personal = true;
+  if (o.repo !== undefined && !o.repo.trim()) throw new UsageError('--repo needs a non-empty folder path');
+  if (o.repo === undefined && !o.global && !o.personal) o.personal = true;
   if ([o.repo, o.global, o.personal].filter(Boolean).length !== 1) throw new UsageError('choose --personal, --repo <path> or --global');
   if (o.personal) return copySkills([path.join(home, '.agents/skills'), path.join(home, '.claude/skills')], { force: o.force, log });
   const snippet = fs.readFileSync(path.join(ROOT, 'integrations', 'agents-snippet.md'), 'utf8');
