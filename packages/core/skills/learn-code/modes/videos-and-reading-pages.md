@@ -1,14 +1,10 @@
-# Videos and reading pages
+# Make a video or reading page
 
-The optional `learn-code-media` package makes narrated explainer videos from the real code (Claude reads the code and writes a storyboard; a local voice reads it; every code range is checked against the commit) and reading pages (the real code with every line translated beside it, checks along the way and who to ask about each stretch). Check it is installed with `learn-code-media doctor`. If it is not, say these need the `learn-code-media` package (see its README to install it), and carry on teaching in conversation with the main skill.
+For a video request, produce the MP4 when the tools are available. Check `learn-code-media doctor` first. Claude Code reads source, Kokoro voices the lesson locally, and the player adds captions. For a public demo, use public or approved code and inspect the stills and narration for sensitive information. Never publish automatically.
 
-Offer a video when the learner wants an overview to watch, to share with a team, or to revisit later. Offer a reading page when they would rather read at their own pace, are new to the language, or want to practise reading code: it has a "try it first" switch that covers the notes until they have translated each row themselves. Both take minutes to make: tell the learner the command and let them run it in their own terminal, since it asks questions interactively.
+    learn-code-media --repo . --question "Why did this function run five times?" --depth short --yes
+    learn-code-media --repo . --pr 643 --single --yes
+    learn-code-media --repo . --changes 7d --yes
+    learn-code-media --repo . --mode read --question "When do retries stop?" --yes
 
-    learn-code-media --repo . --question "How does a chat message get from the API to the model and back?"
-    learn-code-media --repo . --pr 643                 # a pull request and its stack
-    learn-code-media --repo . --changes 7d             # what landed this week
-    learn-code-media --repo . --mode read --question "How does a retry decide to stop?"   # a reading page
-
-`learn-code-media --help` lists the styles (tour, big picture, worked example, why it is built this way, what breaks without it), depths and audiences.
-
-After a video or a reading page, run the calibration check from the main skill on what it covered; watching alone overstates understanding.
+Use short for a roughly one-minute demo. Pick one surprising behavior and show the proof. Use example for observed values or breaks for deletion experiments via --style. Omit --single to follow a PR stack. For text, explain the requested PRs directly in chat. For reading pages choose one code question. Check the output and link it. If generation is unavailable, say which dependency is missing and offer a written walkthrough.

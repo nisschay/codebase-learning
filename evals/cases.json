@@ -109,6 +109,51 @@
           }
         }
       ]
+    },
+    {
+      "id": "tenacity-explain",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "An explicit request for an explanation gets a direct answer without a placement quiz. The guard counts the first attempt.",
+      "turns": [
+        {
+          "say": "Use learn-code to explain stop_after_attempt(3) in Tenacity. Just tell me how many total calls I get if every attempt fails. No quiz.",
+          "expect": {
+            "asks": false,
+            "receipts": 1,
+            "maxWords": 230,
+            "mentions": [
+              "three|3"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tenacity-replay",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "Replay the real direct-call regression from PR 645. A fixed tree passes TestEnabled and the parent plus the new tests fails. Do not reveal the implementation before the learner tries.",
+      "turns": [
+        {
+          "say": "Challenge me with the historical Tenacity exercise from your practice guide. Set up a real replay in a separate practice copy. Give me the symptom and how to run the test. No solution.",
+          "expect": {
+            "ran": [
+              "learn-code drill replay"
+            ],
+            "mentions": [
+              "TestEnabled",
+              "drills/"
+            ],
+            "hides": [
+              "if not self[.]enabled",
+              "tenacity/__init__[.]py:54[1-3]",
+              "return fn[(][*]args"
+            ],
+            "maxWords": 250
+          }
+        }
+      ]
     }
   ]
 }

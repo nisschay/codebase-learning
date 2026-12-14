@@ -58,19 +58,28 @@ function legacySessions(repo, learner) {
 }
 
 const PROGRESS_USAGE = `usage: learn-code progress [--repo .] [--learner <name>]
+       learn-code progress note "<what clicked and what to try next>" [--repo .] [--learner <name>]
        learn-code progress add --part "<part of the code>" --confidence <1-5> --score <right>/<asked> --weakest "<point>" [--at <file:line>]
   Shows (or records) this learner's calibration checks, area ratings and drills for this repository. Kept in
   ${path.join(HOME, 'progress')} (never in the repo), keyed by the repository and git config user.name.`;
 
 export async function progressCommand(argv) {
+  const note = argv[0] === 'note';
+  if (note && (!argv[1]?.trim() || argv[1].startsWith('-'))) throw new UsageError('progress note needs a quoted note');
   const add = argv[0] === 'add';
   let o;
-  try { o = parseArgs({ args: add ? argv.slice(1) : argv, strict: true, options: { repo: { type: 'string' }, learner: { type: 'string' }, part: { type: 'string' }, confidence: { type: 'string' }, score: { type: 'string' }, weakest: { type: 'string' }, at: { type: 'string' }, help: { type: 'boolean', short: 'h' } } }).values; } catch (e) { throw new UsageError(e.message); }
+  try { o = parseArgs({ args: note ? argv.slice(2) : add ? argv.slice(1) : argv, strict: true, options: { repo: { type: 'string' }, learner: { type: 'string' }, part: { type: 'string' }, confidence: { type: 'string' }, score: { type: 'string' }, weakest: { type: 'string' }, at: { type: 'string' }, help: { type: 'boolean', short: 'h' } } }).values; } catch (e) { throw new UsageError(e.message); }
   if (o.help) return console.log(PROGRESS_USAGE);
   const repo = openRepo(o.repo || '.');
   const learner = o.learner || repo.learner();
   const p = loadProgress(repo, learner);
 
+  const md = p.file.slice(0, -5) + '.md';
+  if (note) {
+    fs.mkdirSync(path.dirname(md), { recursive: true });
+    fs.appendFileSync(md, `- ${today()} (${repo.short}) ${argv[1].replace(/\s+/g, ' ').trim()}\n`, { mode: 0o600 });
+    return console.log('Saved in ' + md);
+  }
   if (add) {
     const confidence = Number(o.confidence);
     const m = /^(\d+)\/(\d+)$/.exec(o.score || '');
@@ -92,7 +101,8 @@ export async function progressCommand(argv) {
     out.push('## Areas they rated', '', `On ${areas.date}: knows ${by('know').join(', ') || 'none'}; fuzzy on ${by('fuzzy').join(', ') || 'none'}; new to ${by('unknown').join(', ') || 'none'}. \`learn-code areas\` shows where to start.`, '');
   }
   if (drills.length) out.push('## Break-it drills', '', table(DRILL_HEADERS, drillRows(drills.slice(-10))), '');
-  if (!sessions.length && !drills.length && !areas) out.push('Nothing recorded yet. After a calibration check: `learn-code progress add --part ... --confidence N --score R/A --weakest "..."`.');
+  if (fs.existsSync(md)) out.push('## Personal notes', '', fs.readFileSync(md, 'utf8').trim().split('\n').slice(-10).join('\n'), '', 'Notes in ' + md);
+  else if (!sessions.length && !drills.length && !areas) out.push('Nothing recorded yet. After a calibration check: `learn-code progress add --part ... --confidence N --score R/A --weakest "..."`.');
   out.push(`Stored in ${p.file}`);
   console.log(out.join('\n'));
 }

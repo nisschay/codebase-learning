@@ -22,3 +22,14 @@ test('validate reports missing files, code-like narration and bad cues', (t) => 
   assert.match(problems, /is not an exact phrase/);
 });
 
+
+test('a short demo has a compact route, a small code budget and a dedicated prompt', async () => {
+  const { limitsFor, schemaFor, researchPrompt, DEFAULT_BRIEF } = await import('../packages/media/src/learning.mjs');
+  const brief = { ...DEFAULT_BRIEF, depth: 'short' };
+  const { scenes, stations } = JSON.parse(schemaFor(brief)).properties;
+  assert.deepEqual([scenes.minItems, scenes.maxItems, stations.minItems, stations.maxItems], [5, 6, 2, 4]);
+  assert.ok(limitsFor(brief).codeLines < limitsFor(DEFAULT_BRIEF).codeLines);
+  const prompt = researchPrompt(brief, { question: 'Why?', repo: 'test', ref: 'HEAD', commit: '0123456789' });
+  assert.match(prompt, /90 to 115 spoken words/);
+  assert.match(prompt, /2 to 4 stations/);
+});

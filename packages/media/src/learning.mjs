@@ -35,6 +35,7 @@ export const STYLES = {
 };
 
 export const DEPTHS = {
+  short: { label: 'Short demo', hint: 'About a minute. One surprising result and the lines behind it.', scenes: [5, 6], words: [13, 23], codeLines: 7, minutes: '1' },
   glance: { label: 'Quick look', hint: 'About 2 minutes. The shape of the answer, little code.', scenes: [5, 7], words: [18, 45], codeLines: 8, minutes: '2' },
   standard: { label: 'Walkthrough', hint: 'About 5 minutes. Every important step, with the code that does it.', scenes: [9, 13], words: [25, 65], codeLines: 14, minutes: '4 to 6' },
   deep: { label: 'Deep dive', hint: 'About 10 to 12 minutes in chapters. Edge cases, config, data model, and tests.', scenes: [16, 26], words: [30, 80], codeLines: 14, minutes: '10 to 12', chapters: [3, 5] },
@@ -57,6 +58,10 @@ export function schemaFor(brief) {
   const d = DEPTHS[brief.depth];
   const s = JSON.parse(fs.readFileSync(path.join(ROOT, 'schema', 'storyboard.schema.json'), 'utf8'));
   const scenes = s.properties.scenes;
+  if (brief.depth === 'short') {
+    s.properties.stations.minItems = 2;
+    s.properties.stations.maxItems = 4;
+  }
   scenes.minItems = d.scenes[0];
   scenes.maxItems = d.scenes[1] + (brief.quiz ? 3 : 0);
   scenes.items.properties.say.description = `Spoken narration, ${d.words[0]} to ${d.words[1]} words`;
@@ -77,6 +82,7 @@ export function researchPrompt(brief, ctx) {
       (d.chapters ? ` Split the middle into ${d.chapters[0]} to ${d.chapters[1]} chapters: every middle scene has a \`chapter\` name, and each chapter opens with a \`chapter\` scene.` : ' No chapters.'),
     `- Audience: ${AUDIENCES[brief.audience].guide}`,
   ];
+  if (brief.depth === 'short') lines.push('Make a shareable, captioned demo. Open with one surprising question, show the smallest example, then the evidence and one takeaway. Aim for 90 to 115 spoken words total. Use short labels that read well on a phone. Omit personal details, local paths and secrets.');
   if (brief.note) lines.push(noteLine(brief.note));
   if (brief.quiz) lines.push('- Before the outro, add 2 or 3 `question` scenes that quiz the key ideas, each with 3 choices and one correct answer.');
   let template = fs.readFileSync(path.join(ROOT, 'prompts', 'research.md'), 'utf8');
@@ -89,6 +95,7 @@ export function researchPrompt(brief, ctx) {
     for (const [k, v] of Object.entries(ctx.source.vars || {})) template = template.replaceAll(`{{${k}}}`, v);
     lines[0] = `- Learning style: **${ctx.source.style}**. Follow the order in the opening section; within it, use the visuals that fit (compare for before and after, flow for a runtime path, status for state changes, steps or table for a timeline).`;
   }
+  if (brief.depth === 'short') template = template.replace('4 to 10 stations', '2 to 4 stations');
   return template
     .replaceAll('{{question}}', ctx.question).replaceAll('{{repo}}', ctx.repo).replaceAll('{{ref}}', ctx.ref).replaceAll('{{commit}}', ctx.commit.slice(0, 8))
     .replace('{{brief}}', () => lines.join('\n'))

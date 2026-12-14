@@ -84,7 +84,8 @@ function writeShared(repo, log) {
   log(`  ${before === null ? 'created' : 'updated'} ${file} (what the shared .learn-code/ folder holds)`);
 }
 
-const INSTALL_USAGE = `usage: learn-code install --repo <path> | --global [--force]
+const INSTALL_USAGE = `usage: learn-code install --personal | --repo <path> | --global [--force]
+  --personal  install the skill for Codex and Claude Code without changing instructions or project files
   --repo <path>  copy the learn-code skill into <path>/.agents/skills and .claude/skills, add a marked block to its
                  AGENTS.md (and CLAUDE.md, unless that imports AGENTS.md), and write .learn-code/README.md
   --global       the same for every project on this machine: ~/.claude/skills, ~/.agents/skills, ~/.claude/CLAUDE.md,
@@ -94,9 +95,10 @@ const INSTALL_USAGE = `usage: learn-code install --repo <path> | --global [--for
 
 export function install(argv, { log = console.log, home = os.homedir() } = {}) {
   let o;
-  try { o = parseArgs({ args: argv, strict: true, options: { repo: { type: 'string' }, global: { type: 'boolean' }, force: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } }).values; } catch (e) { throw new UsageError(e.message); }
+  try { o = parseArgs({ args: argv, strict: true, options: { personal: { type: 'boolean' }, repo: { type: 'string' }, global: { type: 'boolean' }, force: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } }).values; } catch (e) { throw new UsageError(e.message); }
   if (o.help) return log(INSTALL_USAGE);
-  if (!o.repo === !o.global) throw new UsageError('install needs one of --repo <path> or --global');
+  if ([o.repo, o.global, o.personal].filter(Boolean).length !== 1) throw new UsageError('choose --personal, --repo <path> or --global');
+  if (o.personal) return copySkills([path.join(home, '.agents/skills'), path.join(home, '.claude/skills')], { force: o.force, log });
   const snippet = fs.readFileSync(path.join(ROOT, 'integrations', 'agents-snippet.md'), 'utf8');
 
   if (o.global) {
