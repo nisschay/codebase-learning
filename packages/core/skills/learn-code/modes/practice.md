@@ -1,6 +1,6 @@
 # Practise on a bug
 
-Use the requested source. Keep the answer, commit title and diff out of the prompt to the learner.
+Keep the learner-facing exercise under 200 words. Give only the symptom, practice folder and test command before waiting. Use the requested source. Keep the answer, commit title and diff out of the prompt to the learner.
 
 ## A historical bug in their project
 

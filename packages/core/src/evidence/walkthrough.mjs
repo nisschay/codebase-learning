@@ -22,7 +22,7 @@ function validate(plan) {
       if (!repo || !Number.isInteger(ref.line) || ref.line < 1 ||
           typeof ref.file !== 'string' || ref.file.startsWith('/') || ref.file.split('/').includes('..')) throw new UsageError('Invalid source receipt.');
       const source = repo.read(ref.file);
-      if (source === null || ref.line > source.trimEnd().split('\n').length) throw new UsageError('Source receipt is missing or beyond the file.');
+      if (source === null || source.length === 0 || ref.line > source.split('\n').length - (source.endsWith('\n') ? 1 : 0)) throw new UsageError('Source receipt is missing or beyond the file.');
     }
   }
 }

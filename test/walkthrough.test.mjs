@@ -52,3 +52,23 @@ test('the public library lists symptoms without the solution and refuses another
   assert.equal(run('start', 'retries-off').code, 2);
   assert.equal(worktrees(r.dir), 1);
 });
+
+test('pinned receipts reject a shadow remote ref and an empty file', t => {
+  const r = fixtureRepo([{ files: { 'empty.sh': '', 'old.sh': 'echo old\n' } },
+    { files: { 'new.sh': 'echo new\n' } }]);
+  t.after(r.cleanup);
+  const home = path.dirname(r.dir), file = path.join(home, 'pin.json');
+  r.git('update-ref', 'refs/remotes/origin/' + r.shas[0], r.shas[1]);
+  const plan = { title: 'Pinned', repositories: [{ name: 'repo', path: r.dir, commit: r.shas[0] }],
+    steps: [{ question: 'Predict?', explanation: 'Answer', receipts: [{ repository: 'repo', file: 'new.sh', line: 1 }] }] };
+  const run = () => cli(['walkthrough', 'start', file], { home, cwd: r.dir });
+  fs.writeFileSync(file, JSON.stringify(plan));
+  assert.equal(run().code, 2);
+  plan.steps[0].receipts[0].file = 'empty.sh';
+  fs.writeFileSync(file, JSON.stringify(plan));
+  assert.equal(run().code, 2);
+  plan.steps[0].receipts[0].file = 'old.sh';
+  fs.writeFileSync(file, JSON.stringify(plan));
+  assert.equal(run().code, 0);
+  assert.equal(worktrees(r.dir), 1);
+});

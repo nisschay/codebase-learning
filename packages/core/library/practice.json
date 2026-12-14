@@ -9,7 +9,7 @@
     ],
     "command": "python -m pytest -q tests/test_tenacity.py::TestEnabled --junitxml=result.xml",
     "symptom": "A failing function runs five times with retries disabled. Preserve the original error and normal retries.",
-    "setup": ".venv/bin/python -m pip install pytest tornado trio pytest-asyncio typeguard"
+    "setup": "Python 3.12 or newer. Run python3 -m venv .venv, then .venv/bin/python -m pip install pytest tornado trio pytest-asyncio typeguard"
   },
   {
     "id": "missing-pause",
@@ -21,7 +21,7 @@
     ],
     "command": "python -m pytest -q tests/test_tenacity.py::TestWaitConditions --junitxml=result.xml",
     "symptom": "A policy requests a one-second pause but records zero. Keep support for disabling waits.",
-    "setup": ".venv/bin/python -m pip install pytest tornado trio pytest-asyncio typeguard"
+    "setup": "Python 3.12 or newer. Run python3 -m venv .venv, then .venv/bin/python -m pip install pytest tornado trio pytest-asyncio typeguard"
   },
   {
     "id": "wrong-error",
@@ -33,7 +33,7 @@
     ],
     "command": "python -m pytest -q tests/test_tenacity.py::TestRetryConditions --junitxml=result.xml",
     "symptom": "After five attempts the caller gets a request to try again instead of the original error.",
-    "setup": ".venv/bin/python -m pip install pytest tornado trio pytest-asyncio typeguard"
+    "setup": "Python 3.12 or newer. Run python3 -m venv .venv, then .venv/bin/python -m pip install pytest tornado trio pytest-asyncio typeguard"
   },
   {
     "id": "delay-crash",
@@ -45,6 +45,6 @@
     ],
     "command": "python -m pytest -q tests/test_tenacity.py::TestWaitConditions --junitxml=result.xml",
     "symptom": "Calculating the first delay crashes with a huge multiplier and a tiny maximum. Preserve the maximum and ordinary delays.",
-    "setup": ".venv/bin/python -m pip install pytest tornado trio pytest-asyncio typeguard"
+    "setup": "Python 3.12 or newer. Run python3 -m venv .venv, then .venv/bin/python -m pip install pytest tornado trio pytest-asyncio typeguard"
   }
 ]

@@ -5,10 +5,10 @@ The packages are prepared for npm. They have not been published yet. Until relea
 After publication, the command below downloads the core and installs the skill for Codex and Claude Code. Node 22 or newer and Git are required.
 
 ```sh
-npx --yes learn-code@0.1.0 install
+npm install --global learn-code@0.1.0 && learn-code install
 ```
 
-Open a new agent session. For tools in every terminal, install the package globally.
+Open a new agent session. The command installs the tools in your terminal and the skill in both agents. To update the tools later, run the following command.
 
 ```sh
 npm install --global learn-code@0.1.0
