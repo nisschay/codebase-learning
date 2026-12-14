@@ -1,0 +1,50 @@
+[
+  {
+    "id": "retries-off",
+    "title": "Five calls instead of one",
+    "repository": "jd/tenacity",
+    "fix": "26f719dc73d3c5612b9c1b8d18a7883837790ad8",
+    "tests": [
+      "tests/test_tenacity.py"
+    ],
+    "command": "python -m pytest -q tests/test_tenacity.py::TestEnabled --junitxml=result.xml",
+    "symptom": "A failing function runs five times with retries disabled. Preserve the original error and normal retries.",
+    "setup": "Python 3.12 or newer. Run python3 -m venv .venv, then .venv/bin/python -m pip install pytest tornado trio pytest-asyncio typeguard"
+  },
+  {
+    "id": "missing-pause",
+    "title": "The missing pause",
+    "repository": "jd/tenacity",
+    "fix": "b6201eceedfc719e996dcbc3f6c17f21011fb236",
+    "tests": [
+      "tests/test_tenacity.py"
+    ],
+    "command": "python -m pytest -q tests/test_tenacity.py::TestWaitConditions --junitxml=result.xml",
+    "symptom": "A policy requests a one-second pause but records zero. Keep support for disabling waits.",
+    "setup": "Python 3.12 or newer. Run python3 -m venv .venv, then .venv/bin/python -m pip install pytest tornado trio pytest-asyncio typeguard"
+  },
+  {
+    "id": "wrong-error",
+    "title": "The wrong error",
+    "repository": "jd/tenacity",
+    "fix": "e5179bdab9939a748dc3e88ff21309e12e5361e0",
+    "tests": [
+      "tests/test_tenacity.py"
+    ],
+    "command": "python -m pytest -q tests/test_tenacity.py::TestRetryConditions --junitxml=result.xml",
+    "symptom": "After five attempts the caller gets a request to try again instead of the original error.",
+    "setup": "Python 3.12 or newer. Run python3 -m venv .venv, then .venv/bin/python -m pip install pytest tornado trio pytest-asyncio typeguard"
+  },
+  {
+    "id": "delay-crash",
+    "title": "A delay that crashes",
+    "repository": "jd/tenacity",
+    "fix": "c650fb45204635f07910948d5fc59a8c551ffdda",
+    "tests": [
+      "tests/test_tenacity.py"
+    ],
+    "command": "python -m pytest -q tests/test_tenacity.py::TestWaitConditions --junitxml=result.xml",
+    "symptom": "Calculating the first delay crashes with a huge multiplier and a tiny maximum. Preserve the maximum and ordinary delays.",
+    "setup": "Python 3.12 or newer. Run python3 -m venv .venv, then .venv/bin/python -m pip install pytest tornado trio pytest-asyncio typeguard"
+  }
+]

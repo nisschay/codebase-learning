@@ -14,7 +14,8 @@
     "bin",
     "src",
     "skills",
-    "integrations"
+    "integrations",
+    "library"
   ],
   "exports": {
     "./repo": "./src/evidence/repo.mjs",
@@ -24,5 +25,10 @@
     "./paths": "./src/paths.mjs",
     "./errors": "./src/errors.mjs",
     "./cli": "./bin/learn-code.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nisschay/codebase-learning.git",
+    "directory": "packages/core"
   }
 }

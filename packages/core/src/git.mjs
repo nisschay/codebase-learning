@@ -19,6 +19,12 @@ function isPlainName(repo, ref) {
 // Anything else is resolved locally, exactly as git would.
 export function resolveCommit(repo, ref) {
   assertRef(ref);
+  if (/^[0-9a-f]{40}$/i.test(ref)) {
+    try {
+      const commit = git(repo, 'rev-parse', '--verify', '--quiet', '--end-of-options', ref.toLowerCase() + '^{commit}');
+      return commit === ref.toLowerCase() ? commit : null;
+    } catch { return null; }
+  }
   const plain = isPlainName(repo, ref);
   if (plain) try { git(repo, 'fetch', '--quiet', 'origin', '--', ref); } catch { /* offline, or a local-only ref */ }
   for (const r of plain ? ['origin/' + ref, ref] : [ref]) {

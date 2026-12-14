@@ -9,6 +9,8 @@ import { COMMANDS } from '../src/commands.mjs';
 const help = `learn-code <command>
 
 Tools for a teaching agent (git, the repo's own commands and a scratch copy; any language; each prints markdown):
+  practice  list, inspect or start a verified public bug exercise
+  walkthrough  start, resume or advance a lesson across pinned repositories
   map       what is in the repo, the team's guides, the build and CI files, the files that change most, who knows what
   why       learn-code why <file>:<line>[-<end>]   the commits, PRs, reviews, issues and people behind some lines
   trace     learn-code trace "<command>" [--working | --staged | --ref <sha>] --probe '<file>:<line>=<code>' [--edit ...] [--baseline]

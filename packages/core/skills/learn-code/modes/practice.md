@@ -1,6 +1,6 @@
 # Practise on a bug
 
-Use the requested source. Keep the answer, commit title and diff out of the prompt to the learner.
+Keep the learner-facing exercise under 200 words. Give only the symptom, practice folder and test command before waiting. Use the requested source. Keep the answer, commit title and diff out of the prompt to the learner.
 
 ## A historical bug in their project
 
@@ -13,6 +13,9 @@ Repeat --test-file when needed. The command checks the fixed version, then tests
 Without the CLI, use a separate temporary export of the parent with only the selected test changes applied. Verify both sides before handing it over. If you cannot run a valid comparison, offer a reading challenge and label it.
 
 ## A public project
+
+Run learn-code practice list to see the shipped library, show <id> for a symptom and setup, then start <id> --repo <clone> to create the verified exercise. Never reveal the implementation before the learner tries.
+
 
 Use a trusted local clone, or offer to fetch the requested public repository separately. Keep private code out of public exercises. A verified starting point is jd/tenacity PR 645 in a clone with its Python test dependencies. From that clone run:
 

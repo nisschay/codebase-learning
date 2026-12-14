@@ -2,6 +2,8 @@
 const lazy = (file, fn) => async (argv) => (await import(file))[fn](argv);
 
 export const COMMANDS = {
+  practice: lazy('./evidence/practice.mjs', 'practiceCommand'),
+  walkthrough: lazy('./evidence/walkthrough.mjs', 'walkthroughCommand'),
   install: lazy('./install.mjs', 'install'),
   doctor: lazy('./doctor.mjs', 'doctor'),
   map: lazy('./evidence/map.mjs', 'mapCommand'),

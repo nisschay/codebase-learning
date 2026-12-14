@@ -67,3 +67,9 @@ The teaching agent reads the code itself, in whatever language it is: no code un
 | `~/.learn-code/drills/` | the learners' drill copies and what was planted in each |
 | `~/.learn-code/cache` | snapshots, workspaces, voice clips |
 | `~/.learn-code/runs/<slug>` | `brief.json`, `storyboard.json`, `narration/`, `stills/`, `explainer.mp4`; for a reading page `lesson.json` and `page.html` |
+
+## Practice and guided lessons
+
+The core ships a public exercise catalog under packages/core/library. The practice command selects a pinned historical replay and delegates execution to drill. It checks the clone identity and never fetches or installs dependencies.
+
+The walkthrough command stores an agent-authored plan and current step under the personal learning folder. Repositories are pinned to full commits. Source receipts are checked through Git, and advancing reveals one explanation before showing the next question. The agent remains responsible for the meaning and connection of the code.
