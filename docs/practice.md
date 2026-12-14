@@ -80,3 +80,7 @@ learn-code practice start missing-pause --repo .
 ```
 
 The command verifies both versions before creating the exercise. It does not download repositories or install their dependencies.
+
+## Review a suggested edit
+
+Ask the agent to review staged changes or saved files. Run learn-code review --working to capture the exact diff and both commit IDs. In a guided review, predict the riskiest failure, check it with the project tests, then explain why the change works. Passing a prediction is separate from verifying correctness. Include relevant new files explicitly with --include.

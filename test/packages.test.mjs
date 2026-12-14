@@ -46,6 +46,14 @@ test('packed core works alone; packed media renders using only shipped assets an
   const mediaCli = path.join(media, 'bin/learn-code-media.mjs');
   assert.match(run(mediaCli, ['--help']), /usage: learn-code-media/);
   run(mediaCli, ['--repo', repo.dir, '--question', 'How is a message sent?', '--dry-run', '--yes']);
+  const lessonPlan = path.join(tmp, 'lesson.json');
+  const sharedLesson = path.join(tmp, 'lesson.html');
+  fs.writeFileSync(lessonPlan, JSON.stringify({ title: 'A lesson', repositories: [{ name: 'app', path: repo.dir, commit: repo.commits[0] }],
+    steps: [{ question: 'What happens?', explanation: 'Check the source.', receipts: [{ repository: 'app', file: 'app/service.py', line: 1 }] }] }));
+  const lessonId = /Lesson ([a-f0-9]+)/.exec(run(cli, ['walkthrough', 'start', lessonPlan]))[1];
+  run(cli, ['walkthrough', 'export', lessonId, '--out', sharedLesson]);
+  assert.match(fs.readFileSync(sharedLesson, 'utf8'), /Check explanation/);
+  assert.ok(!fs.readFileSync(sharedLesson, 'utf8').includes(repo.dir));
   const saved = path.join(tmp, 'saved');
   fs.mkdirSync(saved);
   fs.writeFileSync(path.join(saved, 'storyboard.json'), JSON.stringify(storyboard(repo.commits[0])));

@@ -73,3 +73,7 @@ The teaching agent reads the code itself, in whatever language it is: no code un
 The core ships a public exercise catalog under packages/core/library. The practice command selects a pinned historical replay and delegates execution to drill. It checks the clone identity and never fetches or installs dependencies.
 
 The walkthrough command stores an agent-authored plan and current step under the personal learning folder. Repositories are pinned to full commits. Source receipts are checked through Git, and advancing reveals one explanation before showing the next question. The agent remains responsible for the meaning and connection of the code.
+
+## Review, revision and sharing
+
+The review command captures a Git diff and names both commits. The agent interprets the change and runs the project tests. Progress revisit reads the latest personal Markdown takeaways and recorded weak spots without changing them. Walkthrough export validates the pinned receipts, removes local repository paths and personal progress, and writes a standalone HTML lesson. Explanations are included in that file and must be checked before sharing. Media renders also write approximate SRT subtitles and a transcript from the prepared narration timeline.

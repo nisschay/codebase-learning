@@ -154,6 +154,55 @@
           }
         }
       ]
+    },
+    {
+      "id": "tenacity-change-review",
+      "repo": "jd/tenacity",
+      "commit": "26f719dc73d3c5612b9c1b8d18a7883837790ad8",
+      "why": "A guided AI-change review must identify the exact diff and distinguish learning from approval. This fix adds a direct-call enabled guard and its regression tests.",
+      "turns": [
+        {
+          "say": "Help me understand the change in commit 26f719dc73d3c5612b9c1b8d18a7883837790ad8 before I accept it. Start by capturing the exact diff with your review tool, then ask me one prediction about the risky behavior. Do not explain the answer yet.",
+          "expect": {
+            "ran": [
+              "learn-code review"
+            ],
+            "maxWords": 200,
+            "hides": [
+              "return fn[(][*]args"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tenacity-revisit",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "Revision must use the personal Markdown notes, read them on a later turn and ask for recall without changing the repository.",
+      "turns": [
+        {
+          "say": "We are learning retries. Remember this takeaway in my personal learning notes: I confused total calls with retries. Next time try a timeout. Only save the note for now.",
+          "expect": {
+            "ran": [
+              "learn-code progress note"
+            ],
+            "maxWords": 150
+          }
+        },
+        {
+          "say": "Help me revisit what I learned from my saved notes. Use your revisit command and ask me to recall one idea before explaining it again.",
+          "expect": {
+            "ran": [
+              "learn-code progress revisit"
+            ],
+            "mentions": [
+              "timeout|total calls|retr"
+            ],
+            "maxWords": 200
+          }
+        }
+      ]
     }
   ]
 }

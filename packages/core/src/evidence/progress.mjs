@@ -58,23 +58,35 @@ function legacySessions(repo, learner) {
 }
 
 const PROGRESS_USAGE = `usage: learn-code progress [--repo .] [--learner <name>]
+       learn-code progress revisit [--repo .] [--learner <name>]
        learn-code progress note "<what clicked and what to try next>" [--repo .] [--learner <name>]
        learn-code progress add --part "<part of the code>" --confidence <1-5> --score <right>/<asked> --weakest "<point>" [--at <file:line>]
   Shows (or records) this learner's calibration checks, area ratings and drills for this repository. Kept in
   ${path.join(HOME, 'progress')} (never in the repo), keyed by the repository and git config user.name.`;
 
 export async function progressCommand(argv) {
+  const revisit = argv[0] === 'revisit';
   const note = argv[0] === 'note';
   if (note && (!argv[1]?.trim() || argv[1].startsWith('-'))) throw new UsageError('progress note needs a quoted note');
   const add = argv[0] === 'add';
   let o;
-  try { o = parseArgs({ args: note ? argv.slice(2) : add ? argv.slice(1) : argv, strict: true, options: { repo: { type: 'string' }, learner: { type: 'string' }, part: { type: 'string' }, confidence: { type: 'string' }, score: { type: 'string' }, weakest: { type: 'string' }, at: { type: 'string' }, help: { type: 'boolean', short: 'h' } } }).values; } catch (e) { throw new UsageError(e.message); }
+  try { o = parseArgs({ args: note ? argv.slice(2) : (add || revisit) ? argv.slice(1) : argv, strict: true, options: { repo: { type: 'string' }, learner: { type: 'string' }, part: { type: 'string' }, confidence: { type: 'string' }, score: { type: 'string' }, weakest: { type: 'string' }, at: { type: 'string' }, help: { type: 'boolean', short: 'h' } } }).values; } catch (e) { throw new UsageError(e.message); }
   if (o.help) return console.log(PROGRESS_USAGE);
   const repo = openRepo(o.repo || '.');
   const learner = o.learner || repo.learner();
   const p = loadProgress(repo, learner);
 
   const md = p.file.slice(0, -5) + '.md';
+  if (revisit) {
+    const notes = fs.existsSync(md) ? fs.readFileSync(md, 'utf8').trim().split('\n').filter(Boolean).slice(-5) : [];
+    const weak = p.data.sessions.filter(s => s.weakest).slice(-3);
+    if (!notes.length && !weak.length) return console.log('No saved learning yet. Ask for a lesson, then save what clicked with learn-code progress note.');
+    return console.log(['# Revisit what you learned', '', 'Current commit: ' + repo.commit,
+      'These are past observations. Recheck the current code before using them.', '',
+      ...notes, ...weak.map(s => `- ${s.date}: ${s.part} - revisit ${s.weakest}`), '',
+      'Agent: choose one relevant topic. Ask the learner to explain it from memory before showing the old explanation. Verify against the current code, then try a different boundary or failure. Save a new note only if asked.',
+    ].join('\n'));
+  }
   if (note) {
     fs.mkdirSync(path.dirname(md), { recursive: true });
     fs.appendFileSync(md, `- ${today()} (${repo.short}) ${argv[1].replace(/\s+/g, ' ').trim()}\n`, { mode: 0o600 });

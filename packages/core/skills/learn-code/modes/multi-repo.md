@@ -26,3 +26,5 @@ For a resumable lesson, author a JSON plan in the personal learning folder. Neve
 Run learn-code walkthrough start <plan.json>. It validates every source receipt at its pinned commit and shows only the first question. After the learner answers, run learn-code walkthrough next <id> to reveal that explanation and ask the next question. Use show <id> to resume. Never advance without their answer or request. The tool checks locations, while you check that explanations and the connection are correct.
 
 Run narrow tests separately in each trusted repository with learn-code trace --repo <path> --ref <SHA>. Show any missing service or integration setup as unverified. If no CLI is available, keep the same question-and-answer sequence in chat and save opt-in notes in personal Markdown.
+
+When asked to share a completed lesson, run learn-code walkthrough export <id> --out <lesson.html>. It omits local repository paths and personal progress. Inspect the authored text for private details before sharing. The file opens offline and the recipient can predict and reveal each step. Answers are included in the file.

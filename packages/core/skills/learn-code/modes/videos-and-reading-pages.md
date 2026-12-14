@@ -8,3 +8,5 @@ For a video request, produce the MP4 when the tools are available. Check `learn-
     learn-code-media --repo . --mode read --question "When do retries stop?" --yes
 
 Use short for a roughly one-minute demo. Pick one surprising behavior and show the proof. Use example for observed values or breaks for deletion experiments via --style. Omit --single to follow a PR stack. For text, explain the requested PRs directly in chat. For reading pages choose one code question. Check the output and link it. If generation is unavailable, say which dependency is missing and offer a written walkthrough.
+
+Each render also writes captions.srt with approximate timing and transcript.md for review and sharing. Inspect both alongside the video.
