@@ -1,0 +1,346 @@
+{
+  "title": "Exponential backoff in tenacity",
+  "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+  "pronounce": [
+    {
+      "word": "tenacity",
+      "say": "tuh-nass-ity"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "intro",
+      "kind": "concept",
+      "say": "When a call fails, tenacity waits before it tries again. Each wait is longer than the last. But how much longer?",
+      "objects": [
+        {
+          "id": "title",
+          "type": "text",
+          "text": "Exponential backoff",
+          "at": [
+            0,
+            1.2
+          ],
+          "size": 96
+        },
+        {
+          "id": "formula",
+          "type": "tex",
+          "tex": "\\text{wait} = m \\cdot b^{\\,n-1}",
+          "at": [
+            0,
+            -0.6
+          ],
+          "size": 80,
+          "color": "blue"
+        }
+      ],
+      "actions": [
+        {
+          "do": "write",
+          "target": "title",
+          "at": 0.3,
+          "dur": 1.4
+        },
+        {
+          "do": "fadeIn",
+          "target": "formula",
+          "at": "Each wait is longer",
+          "dur": 1,
+          "shift": [
+            0,
+            -0.3
+          ]
+        },
+        {
+          "do": "indicate",
+          "target": "formula",
+          "at": "how much longer",
+          "dur": 1
+        }
+      ]
+    },
+    {
+      "id": "double",
+      "kind": "concept",
+      "say": "With a multiplier of one, every failure doubles the wait. One second, then two, four, eight, sixteen, thirty two.",
+      "objects": [
+        {
+          "id": "n",
+          "type": "text",
+          "text": "attempt",
+          "at": [
+            -4.55,
+            -0.55
+          ],
+          "size": 34,
+          "color": "grey",
+          "align": "right"
+        },
+        {
+          "id": "waits",
+          "type": "array",
+          "values": [
+            1,
+            2,
+            4,
+            8,
+            16,
+            32
+          ],
+          "at": [
+            0,
+            0.4
+          ],
+          "cell": 1.4,
+          "color": "blue",
+          "labels": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        {
+          "id": "unit",
+          "type": "text",
+          "text": "wait (s)",
+          "at": [
+            -4.55,
+            0.4
+          ],
+          "size": 40,
+          "color": "grey",
+          "align": "right"
+        }
+      ],
+      "actions": [
+        {
+          "do": "fadeIn",
+          "target": "n",
+          "at": 0.2,
+          "dur": 0.6
+        },
+        {
+          "do": "create",
+          "target": "waits",
+          "at": "One second",
+          "dur": 3.4,
+          "lag": 0.5
+        },
+        {
+          "do": "fadeIn",
+          "target": "unit",
+          "at": "four",
+          "dur": 0.8
+        },
+        {
+          "do": "color",
+          "target": "waits[5]",
+          "at": "thirty two",
+          "dur": 0.6,
+          "color": "red"
+        }
+      ]
+    },
+    {
+      "id": "cap",
+      "kind": "concept",
+      "say": "Left alone, the curve explodes. Set max to thirty, and every wait past it is clamped to thirty seconds.",
+      "objects": [
+        {
+          "id": "ax",
+          "type": "axes",
+          "at": [
+            0,
+            0.15
+          ],
+          "w": 10,
+          "h": 5,
+          "x": [
+            0,
+            8,
+            1
+          ],
+          "y": [
+            0,
+            64,
+            16
+          ],
+          "xlabel": "n",
+          "ylabel": "wait (s)"
+        },
+        {
+          "id": "raw",
+          "type": "plot",
+          "axes": "ax",
+          "fn": "x => 2 ** (x - 1)",
+          "range": [
+            1,
+            7
+          ],
+          "color": "red"
+        },
+        {
+          "id": "bars",
+          "type": "bars",
+          "axes": "ax",
+          "values": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              8
+            ],
+            [
+              5,
+              16
+            ],
+            [
+              6,
+              30
+            ],
+            [
+              7,
+              30
+            ]
+          ],
+          "color": "blue",
+          "barWidth": 0.55
+        },
+        {
+          "id": "maxline",
+          "type": "line",
+          "from": [
+            0,
+            30
+          ],
+          "to": [
+            8.2,
+            30
+          ],
+          "color": "yellow",
+          "width": 4,
+          "axes": "ax"
+        },
+        {
+          "id": "maxlabel",
+          "type": "tex",
+          "tex": "\\text{max} = 30",
+          "at": [
+            1.4,
+            36
+          ],
+          "size": 44,
+          "color": "yellow",
+          "axes": "ax"
+        }
+      ],
+      "actions": [
+        {
+          "do": "create",
+          "target": "ax",
+          "at": 0.2,
+          "dur": 1.2
+        },
+        {
+          "do": "create",
+          "target": "raw",
+          "at": "the curve explodes",
+          "dur": 1.6
+        },
+        {
+          "do": "create",
+          "target": "maxline",
+          "at": "Set max",
+          "dur": 0.8
+        },
+        {
+          "do": "fadeIn",
+          "target": "maxlabel",
+          "at": "Set max",
+          "dur": 0.8
+        },
+        {
+          "do": "fadeOut",
+          "target": "raw",
+          "at": "clamped",
+          "dur": 0.8
+        },
+        {
+          "do": "create",
+          "target": "bars",
+          "at": "every wait",
+          "dur": 1.8
+        }
+      ]
+    },
+    {
+      "id": "code",
+      "kind": "concept",
+      "say": "In the code, the result is the multiplier times the base to the power. The last line clamps it between min and max.",
+      "objects": [
+        {
+          "id": "src",
+          "type": "code",
+          "file": "tenacity/wait.py",
+          "start": 240,
+          "end": 244,
+          "at": [
+            0,
+            0.3
+          ]
+        },
+        {
+          "id": "where",
+          "type": "text",
+          "text": "tenacity/wait.py:240",
+          "at": [
+            0,
+            2.2
+          ],
+          "size": 34,
+          "font": "mono",
+          "color": "grey"
+        }
+      ],
+      "actions": [
+        {
+          "do": "fadeIn",
+          "target": "where",
+          "at": 0.2,
+          "dur": 0.6
+        },
+        {
+          "do": "fadeIn",
+          "target": "src",
+          "at": 0.4,
+          "dur": 1,
+          "shift": [
+            0,
+            -0.4
+          ]
+        },
+        {
+          "do": "indicate",
+          "target": "src",
+          "at": "The last line",
+          "dur": 1.2,
+          "color": "yellow"
+        }
+      ]
+    }
+  ]
+}

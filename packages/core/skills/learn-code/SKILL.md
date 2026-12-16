@@ -30,7 +30,7 @@ Switch immediately when asked. A specific output request (a video, a page or a n
 | Investigate a real failure | [Debugging](modes/debugging.md) |
 | Practise with a real past fix, a public project or a common pattern | [Practice](modes/practice.md) |
 | Find a planted bug in this project | [Break it](modes/break-it.md) |
-| Make or publish a video, reading page or PR artifact | [Media](modes/videos-and-reading-pages.md) |
+| Make or publish a video (walkthrough, launch reel, animated concept or any other kind), reading page or PR artifact | [Media](modes/videos-and-reading-pages.md) |
 
 ## Evidence
 

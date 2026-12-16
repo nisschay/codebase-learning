@@ -10,6 +10,18 @@ The private workspace contains two installable packages: `packages/core` (`learn
 4. **Voice** (`packages/media/src/voice.mjs`, `packages/media/src/text.mjs`). Words the Kokoro dictionary does not know go back to Claude once for respellings (`pronounce`). Kokoro runs locally through `uvx mlx_audio`; clips are cached by text, voice and speed.
 5. **Frames** (`packages/media/src/render.mjs`, `packages/media/player/`). The player draws any moment as a pure function of time. Each style names a look (`STYLES[style].look`): `tour` is the transit map with code on the right; the run styles put code on the left, larger, with their own frame on top. `example` is a debugger (dark, a call stack, breakpoints where probes printed, a watch panel); `breaks` is an experiment (grid paper, a scoreboard of guards, deleted lines struck, the test command, a stamped verdict). The layout check tests geometry (overlaps, margins), not one look's coordinates. Headless Chromium screenshots each frame into ffmpeg, which muxes the narration. The video is written as `.part.mp4` and renamed when complete.
 
+## A motion video
+
+`learn-code-media motion <spec.json>` (`packages/media/src/motion.mjs`, `packages/media/motion/`). The teaching agent writes the spec, and no model is called here. A spec is scenes of three families: launch kinds (`hero`, `statement`, `metric`, `list`, `wipe`, `outro`), `concept` (objects and timed actions in Manim's units, drawn in SVG with KaTeX for math) and `custom` (the spec's own `(t, p, lib) => SVG`).
+
+`checkSpec` holds each claim to something outside the spec:
+- Code is read with `git show` at the spec's commit.
+- Diff counts come from `git diff --numstat`.
+- PR titles and states come from `gh pr view`.
+- A metric's `source` must exist, and the ratio between its two numbers is computed, never written.
+
+Narration goes through the same Kokoro path as the explainer, and a phrase in `at` is timed by its position in the narration. The page's `check()` reports anything outside the frame or under the captions, and any error thrown while drawing. `render.mjs` serves both pages. Its `page` option picks the page, and only local files load. A motion video may voice only some scenes and take a `--music` bed.
+
 ## Learning modes
 
 Explain gives a direct answer. Teach pauses at a prediction, then follows the evidence. Challenge keeps the solution hidden until the learner asks. The selected method applies to every guide under `packages/core/skills/learn-code/modes/`. Personal installation copies those files for Codex and Claude Code without changing instructions.
@@ -57,6 +69,7 @@ The teaching agent reads the code itself, in whatever language it is: no code un
 | `packages/core/bin/learn-code.mjs`, `packages/core/src/commands.mjs` | the dispatcher and the list of commands: the agent's tools, `feedback`, `install`, `doctor`; media has its own dispatcher for `learn` (default), `render`, `doctor` |
 | `packages/core/src/evidence/` | the agent's tools: `map`, `why`, `trace` (`probe.mjs` runs it), `who`, `areas`, `drill`, `progress`, and their shared modules |
 | `packages/media/pages/`, `packages/media/src/pages.mjs` | the self-contained reading page and its styles |
+| `packages/media/motion/`, `packages/media/src/motion.mjs` | motion videos: the page, the spec format (`motion/README.md`) and its checks |
 | `packages/core/src/feedback.mjs` | `learn-code feedback`: misses recorded in `~/.learn-code/feedback.jsonl` |
 | `evals/` | learner turns on real repositories pinned at a commit, and what the agent's replies must show; `npm run eval` |
 | `packages/core/skills/learn-code/` | the agent skill: main loop plus one file per branch in `modes/` |

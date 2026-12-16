@@ -14,13 +14,15 @@
     "bin",
     "src",
     "player",
+    "motion",
     "pages",
     "prompts",
     "schema"
   ],
   "dependencies": {
-    "learn-code": "0.1.0",
     "@inquirer/prompts": "8.8.0",
+    "katex": "0.16.47",
+    "learn-code": "0.1.0",
     "playwright": "1.65.2"
   }
 }

@@ -25,7 +25,7 @@ const BUDGET = o.budget || '5';
 const JOBS = Math.max(1, Number.parseInt(o.jobs || '4', 10) || 4);
 const OUT = path.join(HOME, 'evals', MODEL); // per model, so two models can run at once
 // What a teaching agent may do: read, search, run learn-code, git and gh. Editing files is not on the list.
-const TOOLS = ['Read', 'Grep', 'Glob', 'Skill', 'Bash(learn-code:*)', 'Bash(git:*)', 'Bash(gh:*)', 'Bash(ls:*)', 'Bash(wc:*)'];
+const TOOLS = ['Read', 'Grep', 'Glob', 'Skill', 'Bash(learn-code:*)', 'Bash(learn-code-media:*)', 'Bash(git:*)', 'Bash(gh:*)', 'Bash(ls:*)', 'Bash(wc:*)'];
 
 const git = (dir, ...a) => spawnSync('git', ['-C', dir, ...a], { encoding: 'utf8', maxBuffer: 256 << 20 });
 // git worktree add/remove on one repository fight over its lock files, so they run one at a time per clone.
@@ -90,6 +90,7 @@ async function runCase(c, clone) {
     const bin = path.join(base, 'bin');
     fs.mkdirSync(bin);
     fs.writeFileSync(path.join(bin, 'learn-code'), `#!/bin/sh\nexec "${process.execPath}" "${path.join(ROOT, 'bin', 'learn-code.mjs')}" "$@"\n`, { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'learn-code-media'), `#!/bin/sh\nexec "${process.execPath}" "${path.join(ROOT, '..', 'media', 'bin', 'learn-code-media.mjs')}" "$@"\n`, { mode: 0o755 });
     const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, LEARN_CODE_HOME: path.join(base, 'home') };
     delete env.CLAUDECODE; // set when this runs inside a Claude Code session; the eval is a fresh one
     const files = git(wt, 'ls-files').stdout.split('\n').filter(Boolean);
