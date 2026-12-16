@@ -3,6 +3,8 @@
 // (code lines, diff counts, PR titles, the source of every number), voices the narration, checks the layout and
 // renders frames from motion/motion.html. Nothing here reads or understands code.
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -19,6 +21,7 @@ export const MOTION_USAGE = `usage: learn-code-media motion <spec.json | -> [--r
   --repo <path>      the repository that code, diff, PR and source references are checked against (default: the
                      spec's "repo", else the current folder)
   --music <file>     an audio bed under the whole video (you must have the rights to it)
+  --music-start <s>  where in the music to start, in seconds, e.g. on its first beat
   --check-only       check the spec and the layout, and stop
   --no-video         stills only
   -                  read the spec from standard input
@@ -65,7 +68,7 @@ export function compare(before, after) {
 }
 
 // The checks that need no browser, and what the page needs filled in from git and GitHub.
-export function checkSpec(spec, { repo = null, gh = defaultGh } = {}) {
+export function checkSpec(spec, { repo = null, gh = defaultGh, baseDir = process.cwd() } = {}) {
   const err = [];
   if (!spec || typeof spec !== 'object') return { err: ['the spec is not a JSON object'] };
   if (typeof spec.title !== 'string' || !spec.title.trim()) err.push('the spec needs a "title"');
@@ -133,9 +136,15 @@ export function checkSpec(spec, { repo = null, gh = defaultGh } = {}) {
               else out.card = { ...c, added: +m[1], removed: +m[2], range: `${base.slice(0, 7)}..${head.slice(0, 7)}` };
             }
           }
+        } else if (c.type === 'clip') {
+          const file = c.file && fromDir(baseDir, c.file);
+          const okRange = Number.isFinite(c.from) && Number.isFinite(c.to) && c.to > c.from && c.to - c.from <= 10;
+          if (!file || !fs.existsSync(file)) err.push(`${at}: clip file ${c.file} does not exist`);
+          else if (!okRange) err.push(`${at}: a clip needs "from" and "to" in seconds, at most 10 seconds apart`);
+          else out.card = { ...c, file, fps: 30 };
         } else if (c.type === 'terminal') req(Array.isArray(c.lines) && c.lines.length >= 1 && c.lines.length <= 10 && c.lines.every((l) => typeof l === 'string' && l.length <= 60), 'terminal card: 1 to 10 lines of at most 60 characters');
         else if (c.type === 'list') req(Array.isArray(c.items) && c.items.length >= 1 && c.items.length <= 6 && c.items.every((x) => str(x.label, 26)), 'list card: 1 to 6 items with a "label" of at most 26 characters');
-        else err.push(`${at}: card.type must be code, diff, terminal or list`);
+        else err.push(`${at}: card.type must be code, diff, terminal, list or clip`);
       }
     }
     if (sc.kind === 'metric') {
@@ -237,7 +246,7 @@ export async function motion(argv) {
   let o;
   try {
     o = parseArgs({ args: argv, allowPositionals: true, strict: true, options: {
-      repo: { type: 'string' }, music: { type: 'string' }, slug: { type: 'string' }, 'check-only': { type: 'boolean' }, 'no-video': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
+      repo: { type: 'string' }, music: { type: 'string' }, 'music-start': { type: 'string' }, slug: { type: 'string' }, 'check-only': { type: 'boolean' }, 'no-video': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
   } catch (e) { throw new UsageError(e.message); }
   const { values: v, positionals } = o;
   if (v.help) return console.log(MOTION_USAGE.replace('@README@', path.join(ROOT, 'motion', 'README.md')));
@@ -248,13 +257,14 @@ export async function motion(argv) {
   try { spec = JSON.parse(fs.readFileSync(positionals[0] === '-' ? 0 : specFile, 'utf8')); } catch (e) { throw new UsageError(`can't read ${positionals[0] === '-' ? 'the spec from standard input' : positionals[0]}: ${e.message}`); }
   const repo = path.resolve(expandHome(v.repo || spec.repo || '.'));
   const inRepo = tryGit(repo, 'rev-parse', '--git-dir') != null;
-  const music = v.music || spec.music ? path.resolve(path.dirname(specFile), expandHome(v.music || spec.music)) : null;
+  const music = v.music ? path.resolve(expandHome(v.music)) : spec.music ? fromDir(path.dirname(specFile), spec.music) : null;
   if (music && !fs.existsSync(music)) throw new UsageError(`music file ${music} does not exist`);
 
-  const checked = checkSpec(spec, { repo: inRepo ? repo : null });
+  const checked = checkSpec(spec, { repo: inRepo ? repo : null, baseDir: path.dirname(specFile) });
   if (checked.err.length) throw new UsageError(`the spec fails ${checked.err.length} check(s):\n  - ` + checked.err.join('\n  - '));
   const slug = v.slug || String(spec.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'motion';
   const run = path.join(RUNS, slug);
+  for (const sc of checked.scenes) if (sc.card && sc.card.type === 'clip') sc.card = { ...sc.card, ...clipFrames(sc.card) };
   const data = (durations) => ({ title: spec.title, accent: spec.accent, captions: spec.captions, scenes: timeline(checked.scenes, durations) });
 
   const problems = await layoutCheck(data(), { page: 'motion/motion.html' });
@@ -281,8 +291,26 @@ export async function motion(argv) {
   console.log(`${d.scenes.length} scenes, ${st.total.toFixed(1)} s; stills in ${stillsDir}`);
   if (v['no-video']) return;
   const out = path.join(run, 'video.mp4');
-  await renderVideo(d, spoken.length ? narration : null, out, { page: 'motion/motion.html', music, log: (s) => console.log(s) });
+  await renderVideo(d, spoken.length ? narration : null, out, { page: 'motion/motion.html', music: music && { file: music, start: +(v['music-start'] ?? spec.musicStart ?? 0) }, log: (s) => console.log(s) });
   console.log('wrote ' + out);
+}
+
+// A path in a spec is relative to the spec's folder; `~` is the home folder.
+const fromDir = (dir, p) => (p.startsWith('~') ? expandHome(p) : path.resolve(dir, p));
+
+// A clip's frames, decoded once into the cache: the page shows one per video frame, so playback is exact.
+export function clipFrames(c, cacheDir = path.join(CACHE, 'clips')) {
+  const key = crypto.createHash('sha256').update(JSON.stringify([c.file, fs.statSync(c.file).mtimeMs, c.from, c.to])).digest('hex').slice(0, 16);
+  const dir = path.join(cacheDir, key);
+  if (!fs.existsSync(path.join(dir, 'done'))) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-ss', String(c.from), '-t', String(c.to - c.from), '-i', c.file, '-vf', 'fps=30,scale=1280:-2', '-q:v', '3', path.join(dir, 'f%04d.jpg')]);
+    fs.writeFileSync(path.join(dir, 'done'), '');
+  }
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort();
+  const [width, height] = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path.join(dir, files[0])], { encoding: 'utf8' }).trim().split(',').map(Number);
+  return { frames: files.map((f) => pathToFileURL(path.join(dir, f)).href), width, height };
 }
 
 function writeCaptions(d, run) {

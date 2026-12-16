@@ -1,9 +1,14 @@
 // Motion videos: the checks hold every claim to git and GitHub, and the page draws every kind inside the frame.
 /* global window, document -- page.evaluate callbacks run in Chromium */
 import test from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { checkSpec, compare, timeline } from '../packages/media/src/motion.mjs';
+import { checkSpec, compare, timeline, clipFrames } from '../packages/media/src/motion.mjs';
 import { layoutCheck } from '../packages/media/src/render.mjs';
 import { tempRepo, SERVICE } from './helpers.mjs';
 
@@ -140,4 +145,50 @@ test('a custom scene draws its own SVG, and an error in it is reported, not rend
   const broken = { ...ok, draw: 'return nope.x;' };
   const problems = await layoutCheck({ title: 'x', scenes: timeline([broken]) }, PAGE);
   assert.ok(problems.some((p) => /^c: nope is not defined/.test(p)), problems.join('\n'));
+});
+
+test('a clip card plays a video one frame per frame, and a missing file or a long range is refused', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'motion clip '));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const clip = (card) => ({ title: 'x', scenes: [{ id: 'c', kind: 'statement', lines: ['A clip.'], card: { type: 'clip', label: 'demo', ...card } }] });
+  fs.writeFileSync(path.join(dir, 'in.mp4'), '');
+  assert.match(checkSpec(clip({ file: 'gone.mp4', from: 0, to: 1 }), { baseDir: dir }).err.join(), /clip file gone\.mp4 does not exist/);
+  assert.match(checkSpec(clip({ file: 'in.mp4', from: 0, to: 11 }), { baseDir: dir }).err.join(), /at most 10 seconds apart/);
+  const ok = checkSpec(clip({ file: 'in.mp4', from: 0, to: 1 }), { baseDir: dir });
+  assert.deepEqual(ok.err, []);
+  assert.equal(ok.scenes[0].card.file, path.join(dir, 'in.mp4'));
+
+  // The page shows frame k at 0.6 s + k / fps into the scene, and waits for it to load.
+  const frames = [0, 1, 2].map((k) => {
+    const f = path.join(dir, `f${k}.svg`);
+    fs.writeFileSync(f, `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><text x="10" y="90">${k}</text></svg>`);
+    return pathToFileURL(f).href;
+  });
+  const data = { title: 'x', scenes: timeline([{ ...ok.scenes[0], card: { ...ok.scenes[0].card, frames, width: 320, height: 180 } }]) };
+  assert.deepEqual(await layoutCheck(data, PAGE), []);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  await page.goto(new URL('../packages/media/motion/motion.html', import.meta.url).href);
+  await page.evaluate((d) => window.init(d), data);
+  const shown = (time) => page.evaluate(async (x) => { await window.renderAt(x); const i = document.querySelector('.card.clip img'); return [i.src.split('/').pop(), i.complete, i.naturalWidth]; }, time);
+  assert.deepEqual(await shown(0.3), ['f0.svg', true, 320]);
+  assert.deepEqual(await shown(0.6 + 1.5 / 30), ['f1.svg', true, 320]);
+  assert.deepEqual(await shown(3), ['f2.svg', true, 320]);
+  assert.deepEqual(await shown(0.3), ['f0.svg', true, 320]);
+});
+
+const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+test('clip frames are cut from the video once, at 30 per second, and reused', { skip: !hasFfmpeg && 'ffmpeg is not installed' }, (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'motion clip '));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'in.mp4');
+  spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=25:duration=2', '-pix_fmt', 'yuv420p', file]);
+  const cache = path.join(dir, 'cache');
+  const a = clipFrames({ file, from: 0.5, to: 1.5 }, cache);
+  assert.equal(a.frames.length, 30);
+  assert.deepEqual([a.width, a.height], [1280, 720]);
+  fs.rmSync(fileURLToPath(a.frames[0]));
+  // A second call trusts the finished cache rather than cutting again.
+  assert.equal(clipFrames({ file, from: 0.5, to: 1.5 }, cache).frames.length, 29);
 });

@@ -48,6 +48,7 @@ Launch scenes also take `eyebrow` (top left, after `///`), `corner` (top right) 
 | `diff` | `file`, `base` | Added and removed lines between `base` and the commit |
 | `terminal` | `lines` | Prefix a line with `>` to highlight it, or `~` to dim it |
 | `list` | `items: [{ label, note, mark }]` | |
+| `clip` | `file`, `from`, `to`, `label` | A piece of a video (at most 10 seconds) that plays when the card lands, such as a concept video you made. `file` is relative to the spec |
 
 ### Metrics
 
@@ -112,7 +113,7 @@ Each video is saved in `~/.learn-code/runs/<slug>/`, which contains:
 - `video.mp4` (1920 by 1080, 30 fps)
 - `captions.srt`, when any scene is narrated
 
-`--music <file>` lays an audio bed under the whole video, quieter when there is narration. Use music you have the rights to.
+`--music <file>` lays an audio bed under the whole video, quieter when there is narration. Use music you have the rights to. `--music-start <seconds>` (or the spec's `musicStart`) skips the music's lead-in, so a cut can land on a beat: give each scene a `dur` that is a whole number of beats.
 
 ## Examples
 

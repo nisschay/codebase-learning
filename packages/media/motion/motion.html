@@ -38,7 +38,7 @@ body{font:500 28px/1.35 "IBM Plex Sans",system-ui,sans-serif}
 .chip .leds{position:absolute;left:110px;right:110px;bottom:38px;height:8px;background:repeating-linear-gradient(90deg,var(--accent) 0 6px,transparent 6px 14px);border-radius:4px}
 /* cards beside a headline */
 .card{position:absolute;background:var(--card);color:var(--cardink);border-radius:26px;box-shadow:0 30px 60px rgba(0,0,0,.28);overflow:hidden}
-.t-ink .card{box-shadow:0 0 0 1px #2C2C2E,0 30px 60px rgba(0,0,0,.4)}
+.t-ink .card,.t-black .card{box-shadow:0 0 0 1px #2C2C2E,0 30px 60px rgba(0,0,0,.4)}
 .card .bar{display:flex;align-items:center;gap:10px;height:54px;padding:0 24px;border-bottom:1px solid #26262A;font:500 17px "JetBrains Mono",monospace;color:var(--cardmute)}
 .card .bar i{width:12px;height:12px;border-radius:50%;background:#3A3A3E}.card .bar i:first-child{background:var(--accent)}
 .card .bar span{margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -53,6 +53,7 @@ body{font:500 28px/1.35 "IBM Plex Sans",system-ui,sans-serif}
 .card .drow{display:flex;align-items:center;justify-content:space-between;gap:24px}
 .card .dn{font:800 64px/1 Archivo,sans-serif}.card .dn .a{color:var(--good)}.card .dn .d{color:var(--bad);margin-left:18px}
 .card .blocks{display:flex;gap:6px}.card .blocks i{width:18px;height:34px;border-radius:3px;background:#2A2A2D}
+.card.clip{background:#000}.card.clip img{display:block;width:100%;height:auto}
 .card .row{display:flex;align-items:center;gap:20px;padding:18px 0;border-top:1px solid #26262A}
 .card .row:first-child{border-top:0}
 .card .row b{width:46px;height:46px;border-radius:12px;background:#1E1E21;border:1px solid #333;flex:none;display:grid;place-items:center;font:800 20px Archivo,sans-serif;color:var(--accent)}
@@ -166,6 +167,7 @@ function cardHtml(c) {
       '<div class="dname">' + esc(c.file.split('/').pop()) + '</div><div class="drow"><div class="dn"><span class="a">+' + c.added + '</span><span class="d">−' + c.removed + '</span></div>' +
       '<div class="blocks">' + Array.from({ length: 10 }, (_, k) => '<i data-c="' + (k < g ? 'var(--good)' : 'var(--bad)') + '"></i>').join('') + '</div></div></div></div>';
   }
+  if (c.type === 'clip') return '<div class="card clip"><div class="bar"><i></i><i></i><i></i><span>' + esc(c.label || '') + '</span></div><img src="' + esc(c.frames[0]) + '" width="' + c.width + '" height="' + c.height + '"></div>';
   if (c.type === 'list') return '<div class="card"><div class="body">' + (c.items || []).map((it, k) => '<div class="row"><b>' + esc(it.mark || String(k + 1)) + '</b><span>' + esc(it.label) + '</span>' + (it.note ? '<em>' + esc(it.note) + '</em>' : '') + '</div>').join('') + '</div></div>';
   return '';
 }
@@ -200,6 +202,8 @@ L.statement = (el, sc) => {
   }
   const ls = [...t.querySelectorAll('.ln')], cs = ck ? [...ck.children] : [], blocks = card ? [...card.querySelectorAll('.blocks i')] : [];
   const rowsIn = card ? [...card.querySelectorAll('.tl,.cl,.row')] : [];
+  const clip = card && sc.card.type === 'clip' ? card.querySelector('img') : null;
+  let shown = 0;
   return (lt) => {
     ls.forEach((l, k) => rise(l, eo5(seg(lt, 0.08 + k * 0.14, 0.7 + k * 0.14)), 70));
     cs.forEach((c, k) => slideX(c, eo5(seg(lt, 0.7 + k * 0.12, 1.2 + k * 0.12)), -30));
@@ -209,6 +213,12 @@ L.statement = (el, sc) => {
       card.style.opacity = clamp(p * 1.5); card.style.transform = 'translateY(' + ((1 - p) * 120).toFixed(1) + 'px) rotate(' + ((1 - p) * 4).toFixed(2) + 'deg)';
       rowsIn.forEach((r, k) => { r.style.opacity = eo(seg(lt, 0.7 + k * 0.08, 1.0 + k * 0.08)); });
       blocks.forEach((b, k) => { b.style.background = seg(lt, 0.9 + k * 0.05, 0.95 + k * 0.05) >= 1 ? b.dataset.c : '#2A2A2D'; });
+      // A clip plays from when its card lands, one stored frame per video frame, and holds its last frame.
+      // The frame loads asynchronously, so draw returns the promise and the capture waits for it.
+      if (clip) {
+        const k = Math.max(0, Math.min(sc.card.frames.length - 1, Math.floor((lt - 0.6) * sc.card.fps)));
+        if (k !== shown) { shown = k; clip.src = sc.card.frames[k]; return clip.decode(); }
+      }
     }
   };
 };
@@ -517,17 +527,20 @@ window.init = (data) => {
   });
   return at;
 };
+// Images (a clip's frames) must be decoded before any frame is captured.
+window.imagesReady = () => Promise.all([...document.images].map((i) => i.decode().then(() => true, () => false))).then((r) => r.every(Boolean));
 window.fontsReady = () => Promise.all(['800 60px Archivo', '600 40px Archivo', '400 20px "IBM Plex Sans"', '600 20px "IBM Plex Sans"', '400 18px "JetBrains Mono"', '400 40px KaTeX_Main', '400 40px KaTeX_Math']
   .map((f) => document.fonts.load(f))).then((r) => r.every((x) => x.length > 0));
 window.renderAt = (t) => {
   let i = 0; scenes.forEach((s, n) => { if (t >= s.start) i = n; });
   const sc = scenes[i], lt = t - sc.start;
   if (i !== cur) { scenes.forEach((s, n) => s.el.style.display = n === i ? 'block' : 'none'); cur = i; }
-  sc.draw(lt);
+  const pending = sc.draw(lt);
   const cap = document.querySelector('#cap span');
   let cue = null;
   if (sc.cues.length && lt >= sc.lead && lt <= sc.lead + sc.audio + 0.3) { const f = (lt - sc.lead) / sc.audio; sc.cues.forEach(c => { if (f >= c.from) cue = c; }); }
   cap.textContent = cue ? cue.text : '';
+  return pending;
 };
 // Layout check: each scene at its end, with everything on screen, must keep its content inside the frame's margins
 // and clear of the captions. Text that spills out of its own box is reported too.

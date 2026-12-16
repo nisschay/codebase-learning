@@ -27,6 +27,7 @@ async function openPlayer(data, { page: file = 'player/player.html' } = {}) {
     // Layout is measured once in init(); with a fallback font every line wrap would be wrong.
     if (!(await page.evaluate(() => window.fontsReady()))) throw new Error('the player fonts did not load (player/fonts)');
     const total = await page.evaluate((d) => window.init(d), data);
+    if (!(await page.evaluate(() => !window.imagesReady || window.imagesReady()))) throw new Error('a clip frame did not load');
     if (errors.length) throw new Error('player error: ' + errors.join('; '));
     return { browser, page, total, errors };
   } catch (e) {
@@ -84,8 +85,8 @@ export async function renderVideo(data, narrationDir, out, { fps = 30, log = con
     });
     if (music) {
       const k = voiced.length + 1, fade = Math.min(2, total / 4);
-      audioIn.push('-stream_loop', '-1', '-i', music);
-      filters.push(`[${k}:a]atrim=0:${total.toFixed(3)},volume=${voiced.length ? 0.22 : 0.9},afade=t=in:d=0.3,afade=t=out:st=${(total - fade).toFixed(3)}:d=${fade.toFixed(3)}[m]`);
+      audioIn.push('-stream_loop', '-1', '-i', music.file);
+      filters.push(`[${k}:a]atrim=${music.start.toFixed(3)}:${(music.start + total).toFixed(3)},asetpts=PTS-STARTPTS,volume=${voiced.length ? 0.22 : 0.8},afade=t=in:d=0.3,afade=t=out:st=${(total - fade).toFixed(3)}:d=${fade.toFixed(3)}[m]`);
       mixIn.push('[m]');
     }
     const hasAudio = mixIn.length > 0;
