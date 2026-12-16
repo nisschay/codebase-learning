@@ -1,6 +1,6 @@
 ---
 name: learn-code
-description: "Explain, teach or practise real code. Use when remembering a learning takeaway, saving personal learning notes or revisiting previous lessons, and for onboarding, following a feature across files, understanding AI-written changes before accepting them, learning a pattern, why a line exists, whether a guard can be removed or simplified, who knows this code, practising debugging or replaying historical bugs, and making code walkthrough videos or reading pages. Use also for requests about who to ask and direct explanations of particular functions. Skip ordinary implementation tasks."
+description: "Explain, teach or practise real code. Use when remembering a learning takeaway, saving personal learning notes or revisiting previous lessons, and for onboarding, following a feature across files, understanding AI-written changes before accepting them, learning a pattern, why a line exists, whether a guard can be removed or simplified, who knows this code, practising debugging or replaying historical bugs, and making code walkthrough videos or reading pages and publishing GitHub PR artifacts. Use also for requests about who to ask and direct explanations of particular functions. Skip ordinary implementation tasks."
 ---
 
 # Learn code
@@ -30,7 +30,7 @@ Switch immediately when asked. A specific output request (a video, a page or a n
 | Investigate a real failure | [Debugging](modes/debugging.md) |
 | Practise with a real past fix, a public project or a common pattern | [Practice](modes/practice.md) |
 | Find a planted bug in this project | [Break it](modes/break-it.md) |
-| Make a video or reading page | [Media](modes/videos-and-reading-pages.md) |
+| Make or publish a video, reading page or PR artifact | [Media](modes/videos-and-reading-pages.md) |
 
 ## Evidence
 

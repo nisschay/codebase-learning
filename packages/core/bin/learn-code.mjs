@@ -9,6 +9,7 @@ import { COMMANDS } from '../src/commands.mjs';
 const help = `learn-code <command>
 
 Tools for a teaching agent (git, the repo's own commands and a scratch copy; any language; each prints markdown):
+  artifact  prepare or publish a lesson or video report in a GitHub PR Artifacts tab
   review    capture the exact diff and revisions for a guided change review
   practice  list, inspect or start a verified public bug exercise
   walkthrough  start, resume or advance a lesson across pinned repositories

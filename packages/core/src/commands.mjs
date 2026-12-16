@@ -2,6 +2,7 @@
 const lazy = (file, fn) => async (argv) => (await import(file))[fn](argv);
 
 export const COMMANDS = {
+  artifact: lazy('./artifact.mjs', 'artifactCommand'),
   review: lazy('./evidence/review.mjs', 'reviewCommand'),
   practice: lazy('./evidence/practice.mjs', 'practiceCommand'),
   walkthrough: lazy('./evidence/walkthrough.mjs', 'walkthroughCommand'),

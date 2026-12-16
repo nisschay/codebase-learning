@@ -53,6 +53,9 @@ test('packed core works alone; packed media renders using only shipped assets an
   const lessonId = /Lesson ([a-f0-9]+)/.exec(run(cli, ['walkthrough', 'start', lessonPlan]))[1];
   run(cli, ['walkthrough', 'export', lessonId, '--out', sharedLesson]);
   assert.match(fs.readFileSync(sharedLesson, 'utf8'), /Check explanation/);
+  const artifact = JSON.parse(run(cli, ['artifact', '--pr', 'https://github.com/example/project/pull/1', '--file', sharedLesson, '--commit', repo.commits[0]]));
+  assert.equal(artifact.status, 'prepared');
+  assert.equal(artifact.args[artifact.args.indexOf('--type') + 1], 'embedded_html');
   assert.ok(!fs.readFileSync(sharedLesson, 'utf8').includes(repo.dir));
   const saved = path.join(tmp, 'saved');
   fs.mkdirSync(saved);
