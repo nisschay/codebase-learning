@@ -1,0 +1,142 @@
+{
+  "title": "learn-code launch",
+  "commit": "23930cdfe5081d7f29962cff71ee30770974dfc2",
+  "scenes": [
+    {
+      "id": "hero",
+      "kind": "hero",
+      "eyebrow": "learn-code",
+      "corner": "0.1",
+      "title": "learn-code",
+      "subtitle": "Understand the code your agent writes.",
+      "chip": {
+        "label": "LC",
+        "small": "skill \u00b7 cli"
+      },
+      "foot": "01 / teach"
+    },
+    {
+      "id": "modes",
+      "kind": "statement",
+      "tone": "ink",
+      "eyebrow": "three ways to learn",
+      "lines": [
+        "Explain.",
+        "Teach.",
+        "Challenge."
+      ],
+      "accent": 2,
+      "checks": [
+        "Every claim cites a file and line",
+        "Real runs, never simulated",
+        "Answers hidden until you ask"
+      ]
+    },
+    {
+      "id": "artifacts",
+      "kind": "statement",
+      "tone": "accent",
+      "eyebrow": "new \u00b7 github pr artifacts",
+      "lines": [
+        "Lessons live",
+        "on the pull request."
+      ],
+      "card": {
+        "type": "diff",
+        "file": "packages/core/src/artifact.mjs",
+        "base": "23930cd~1",
+        "label": "learn-code artifact"
+      }
+    },
+    {
+      "id": "code",
+      "kind": "statement",
+      "eyebrow": "dry run first",
+      "lines": [
+        "Nothing uploads",
+        "until you say so."
+      ],
+      "accent": 1,
+      "card": {
+        "type": "code",
+        "file": "packages/core/src/artifact.mjs",
+        "start": 39,
+        "end": 42
+      }
+    },
+    {
+      "id": "wipe",
+      "kind": "wipe"
+    },
+    {
+      "id": "why",
+      "kind": "metric",
+      "tone": "paper",
+      "eyebrow": "learn-code why",
+      "corner": "3 lines \u00b7 55 commits",
+      "label": "Why was this line written?",
+      "metric": {
+        "before": {
+          "value": 52,
+          "unit": "s"
+        },
+        "after": {
+          "value": 13,
+          "unit": "s"
+        },
+        "source": "12bb4a8"
+      }
+    },
+    {
+      "id": "prs",
+      "kind": "list",
+      "tone": "paper",
+      "title": "8 merged PRs",
+      "merged": true,
+      "items": [
+        {
+          "pr": 3,
+          "label": "Cut down to the core"
+        },
+        {
+          "pr": 4,
+          "label": "Fix trace, who and why"
+        },
+        {
+          "pr": 5,
+          "label": "CI and public evals"
+        },
+        {
+          "pr": 6,
+          "label": "Optional media package"
+        },
+        {
+          "pr": 7,
+          "label": "Card label alignment"
+        },
+        {
+          "pr": 8,
+          "label": "Teach changes, replay bugs"
+        },
+        {
+          "pr": 9,
+          "label": "Install, practice, lessons"
+        },
+        {
+          "pr": 11,
+          "label": "PR artifacts"
+        }
+      ]
+    },
+    {
+      "id": "outro",
+      "kind": "outro",
+      "chip": {
+        "label": "LC"
+      },
+      "title": "learn-code",
+      "subtitle": "Learn the code, not just the answer.",
+      "url": "github.com/nisschay/codebase-learning"
+    }
+  ]
+}

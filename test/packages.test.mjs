@@ -61,6 +61,12 @@ test('packed core works alone; packed media renders using only shipped assets an
   fs.mkdirSync(saved);
   fs.writeFileSync(path.join(saved, 'storyboard.json'), JSON.stringify(storyboard(repo.commits[0])));
   run(mediaCli, ['render', '--run', saved, '--repo', repo.dir, '--check-only']);
+  // Motion videos render from the packed page, with KaTeX resolved from the installed dependencies.
+  const spec = path.join(tmp, 'motion.json');
+  fs.writeFileSync(spec, JSON.stringify({ title: 'Packed', commit: repo.commits[0], scenes: [
+    { id: 'hero', kind: 'hero', title: 'Packed' },
+    { id: 'math', kind: 'concept', dur: 2, objects: [{ id: 'f', type: 'tex', tex: 'x^2', at: [0, 0] }], actions: [{ do: 'write', target: 'f', at: 0 }] }] }));
+  assert.match(run(mediaCli, ['motion', spec, '--repo', repo.dir, '--check-only']), /2 scenes pass every check/);
   const { buildPage } = await import(pathToFileURL(path.join(media, 'src/pages.mjs')));
   const page = buildPage('read', { title: 'A lesson', sections: [] });
   assert.match(page, /data:font\/woff2;base64,/);

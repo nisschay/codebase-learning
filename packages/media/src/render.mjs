@@ -8,13 +8,22 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from './paths.mjs';
 
-async function openPlayer(data) {
+// The explainer player by default; motion videos use motion/motion.html, which also needs KaTeX for math.
+const KATEX = ['katex/dist/katex.min.css', 'katex/dist/katex.min.js'].map((f) => import.meta.resolve(f));
+
+async function openPlayer(data, { page: file = 'player/player.html' } = {}) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(pathToFileURL(path.join(ROOT, 'player', 'player.html')).href);
+    // Frames never depend on the network: anything that is not a local file is refused.
+    await page.route(/^(?!file:)/, (route) => route.abort());
+    await page.goto(pathToFileURL(path.join(ROOT, file)).href);
+    if (file.startsWith('motion/')) {
+      await page.addStyleTag({ url: KATEX[0] });
+      await page.addScriptTag({ url: KATEX[1] });
+    }
     // Layout is measured once in init(); with a fallback font every line wrap would be wrong.
     if (!(await page.evaluate(() => window.fontsReady()))) throw new Error('the player fonts did not load (player/fonts)');
     const total = await page.evaluate((d) => window.init(d), data);
@@ -27,8 +36,8 @@ async function openPlayer(data) {
 }
 
 // Problems a person would see: overflowing cards, titles too long or covered, captions too long.
-export async function layoutCheck(data) {
-  const { browser, page, errors } = await openPlayer(data);
+export async function layoutCheck(data, opts) {
+  const { browser, page, errors } = await openPlayer(data, opts);
   try {
     const problems = await page.evaluate(() => window.check());
     return [...problems, ...errors.map((e) => 'player error: ' + e)];
@@ -38,8 +47,8 @@ export async function layoutCheck(data) {
 }
 
 // One screenshot per scene (near its end, when everything is on screen), or at the given times.
-export async function stills(data, dir, times) {
-  const { browser, page, total } = await openPlayer(data);
+export async function stills(data, dir, times, opts) {
+  const { browser, page, total } = await openPlayer(data, opts);
   try {
     fs.mkdirSync(dir, { recursive: true });
     const ts = times || (() => { let s = 0; return data.scenes.map((sc) => { const t = s + sc.dur - 0.05; s += sc.dur; return t; }); })();
@@ -53,21 +62,36 @@ export async function stills(data, dir, times) {
   }
 }
 
-export async function renderVideo(data, narrationDir, out, { fps = 30, log = console.log } = {}) {
-  const { browser, page, total, errors } = await openPlayer(data);
+// Narration is one clip per scene, each starting `lead` seconds into its scene. An explainer has a clip for every
+// scene or none; a motion video may voice only some scenes. `music` is an optional bed under everything.
+export async function renderVideo(data, narrationDir, out, { fps = 30, log = console.log, page: file, music } = {}) {
+  const { browser, page, total, errors } = await openPlayer(data, { page: file });
   try {
-    const hasAudio = narrationDir && data.scenes.every((sc) => fs.existsSync(path.join(narrationDir, `${sc.id}.wav`)));
-    const audioIn = [], filters = [];
+    const clips = [];
     let start = 0;
-    if (hasAudio) data.scenes.forEach((sc, k) => {
-      audioIn.push('-i', path.join(narrationDir, `${sc.id}.wav`));
-      const ms = Math.round((start + sc.lead) * 1000);
-      filters.push(`[${k + 1}:a]adelay=${ms}|${ms}[a${k}]`);
+    for (const sc of data.scenes) {
+      const wav = narrationDir && path.join(narrationDir, `${sc.id}.wav`);
+      if (wav && fs.existsSync(wav)) clips.push({ wav, at: start + sc.lead });
       start += sc.dur;
+    }
+    const voiced = file ? clips : clips.length === data.scenes.length ? clips : [];
+    const audioIn = [], filters = [], mixIn = [];
+    voiced.forEach((c, k) => {
+      audioIn.push('-i', c.wav);
+      const ms = Math.round(c.at * 1000);
+      filters.push(`[${k + 1}:a]adelay=${ms}|${ms}[a${k}]`);
+      mixIn.push(`[a${k}]`);
     });
+    if (music) {
+      const k = voiced.length + 1, fade = Math.min(2, total / 4);
+      audioIn.push('-stream_loop', '-1', '-i', music);
+      filters.push(`[${k}:a]atrim=0:${total.toFixed(3)},volume=${voiced.length ? 0.22 : 0.9},afade=t=in:d=0.3,afade=t=out:st=${(total - fade).toFixed(3)}:d=${fade.toFixed(3)}[m]`);
+      mixIn.push('[m]');
+    }
+    const hasAudio = mixIn.length > 0;
     const tmp = out + '.part.mp4';
     const args = ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-', ...audioIn];
-    if (hasAudio) args.push('-filter_complex', `${filters.join(';')};${data.scenes.map((_, k) => `[a${k}]`).join('')}amix=inputs=${data.scenes.length}:normalize=0,apad[aout]`, '-map', '0:v', '-map', '[aout]', '-c:a', 'aac', '-b:a', '160k', '-shortest');
+    if (hasAudio) args.push('-filter_complex', `${filters.join(';')};${mixIn.join('')}amix=inputs=${mixIn.length}:normalize=0,apad[aout]`, '-map', '0:v', '-map', '[aout]', '-c:a', 'aac', '-b:a', '160k', '-shortest');
     args.push('-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'medium', '-movflags', '+faststart', tmp);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const ff = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'inherit'] });
