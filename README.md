@@ -45,6 +45,14 @@ learn-code-media --repo . --question "Why did retries run five times?" --depth s
 
 A saved run contains the video, stills, subtitles and a transcript. Subtitle timing is approximate. Review the result before sharing. Use public or approved code for public posts. HTML lessons work offline and omit repository folder paths and personal progress. Their authored explanations and source references remain in the file.
 
+## Share on a GitHub pull request
+
+Enable Pull Request Artifacts in your GitHub account's Feature preview, authenticate gh, and install its official extension with gh extension install github/gh-pr-artifact.
+
+    learn-code artifact --pr https://github.com/owner/repo/pull/123 --file lesson.html --commit <full-SHA>
+
+This prepares the upload. Add --publish to send it to the PR's Artifacts tab. Use a Markdown report and --attach explainer.mp4 for video. The commit must identify the code the lesson actually describes. Reusing --name updates your own artifact. GitHub's preview may change. See [GitHub's reference](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts).
+
 ## Develop
 
 ```sh
