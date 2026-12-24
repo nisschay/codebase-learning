@@ -17,6 +17,8 @@ body{background:var(--paper);color:var(--ink);font:500 24px/1.4 "IBM Plex Sans",
 #map{position:absolute;left:0;top:0;width:1920px;height:320px}
 .slab{position:absolute;top:226px;width:200px;margin-left:-100px;text-align:center;font-size:20px;font-weight:600;line-height:1.2;color:var(--mute)}
 .slab.on{color:var(--ink)}
+/* The end labels line up with the page margins (120px), so a long one does not run past the edge. */
+.slab.l{margin-left:-20px;text-align:left}.slab.r{margin-left:-180px;text-align:right}
 #rule{position:absolute;left:120px;right:120px;top:318px;height:2px;background:var(--paper2)}
 .scene{position:absolute;inset:0;display:none}
 .title{position:absolute;left:120px;top:356px;width:700px;font-size:60px}
@@ -186,7 +188,7 @@ function buildMap() {
     '<circle id="train" r="15" cy="' + Y + '" fill="' + TRAIN + '" stroke="' + PAPER + '" stroke-width="5"/>' +
     '<circle id="ping" r="15" cy="' + Y + '" fill="none" stroke="' + TRAIN + '" stroke-width="4"/>';
   document.getElementById('map').innerHTML = svg;
-  document.getElementById('labels').innerHTML = ST.map(s => '<div class="slab" style="left:' + s.x + 'px">' + esc(s.label) + '</div>').join('');
+  document.getElementById('labels').innerHTML = ST.map((s, n) => '<div class="slab' + (ST.length > 1 && n === 0 ? ' l' : ST.length > 1 && n === ST.length - 1 ? ' r' : '') + '" style="left:' + s.x + 'px">' + esc(s.label) + '</div>').join('');
 }
 const stopOf = (i) => { const sc = scenes[i]; return sc.station ? ST.findIndex(s => s.id === sc.station) : (i === 0 ? 0 : ST.length - 1); };
 function renderMap(i, lt, t) {
@@ -464,7 +466,7 @@ window.init = (data) => {
     const kind = (o.visual && o.visual.kind) || 'checklist';
     const draw = (V[kind] || (() => () => {}))(el.querySelector('.box'), o.visual || {}, o);
     // Visuals rewrite their box, so the plain-words card goes in afterwards.
-    if (!card && o.aside) el.querySelector('.box').insertAdjacentHTML('beforeend', '<div class="side v-aside"><div class="lab">In plain words</div><div class="big">' + esc(o.aside) + '</div></div>');
+    if (!card && o.aside) el.querySelector('.box').insertAdjacentHTML('beforeend', '<div class="side v-aside"><div class="card-label">In plain words</div><div class="big">' + esc(o.aside) + '</div></div>');
     // Captions: sentences of `say` across the spoken part, a gap while the viewer thinks, then the reveal.
     const split = (text, a, b) => { const ss = text.match(/[^.!?]+[.!?]+["')]*|[^.!?]+$/g) || [text]; let acc = 0; return ss.map(s => { const c = {text: s.trim(), from: a + (b - a) * acc / text.length}; acc += s.length; return c; }); };
     const cues = o.reveal ? [...split(o.say, 0, o.sayEnd), {text: '', from: o.sayEnd}, ...split(o.reveal, o.revealAt, 1)] : split(o.say, 0, 1);
