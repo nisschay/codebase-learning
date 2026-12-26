@@ -1,30 +1,25 @@
 {
-  "name": "learn-code",
-  "version": "0.1.0",
-  "description": "Turn your coding agent into a teacher for your codebase: a skill for Claude Code and AGENTS.md agents, the tools it uses to show what reading cannot, and narrated videos and reading pages from the real code.",
+  "name": "learn-code-workspace",
+  "private": true,
   "type": "module",
   "license": "MIT",
-  "private": true,
-  "bin": {
-    "learn-code": "bin/learn-code.mjs"
-  },
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "setup": "npm install --global --install-links ./packages/core && node packages/core/bin/learn-code.mjs install --personal",
+    "setup:video": "npm install --global --install-links ./packages/core ./packages/media && node packages/core/bin/learn-code.mjs install --personal && npx --yes --package playwright@1.65.2 playwright install chromium && learn-code-media doctor",
     "test": "node --test test/*.test.mjs",
     "lint": "eslint .",
     "check": "npm run lint && npm test",
-    "postinstall": "playwright install chromium",
     "eval": "node evals/run.mjs"
-  },
-  "dependencies": {
-    "@inquirer/prompts": "8.8.0",
-    "playwright": "1.65.2"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
     "eslint": "9.39.5",
     "globals": "17.14.0"
-  }
+  },
+  "workspaces": [
+    "packages/*"
+  ]
 }

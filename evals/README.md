@@ -1,6 +1,6 @@
 # Evals: an agent teaching with the skill, on real repositories
 
-Unit tests (`npm test`) check the commands on small fixture repos. These check what matters in the end: an agent that follows `skills/learn-code/SKILL.md` on a real codebase asks before it explains, cites lines that exist, runs things instead of guessing, and lands on the facts a person verified by hand.
+Unit tests (`npm test`) check the commands on small fixture repos. These check what matters in the end: an agent that follows `packages/core/skills/learn-code/SKILL.md` on a real codebase asks before it explains, cites lines that exist, runs things instead of guessing, and lands on the facts a person verified by hand.
 
     npm run eval                           # every case whose repository is cloned here (claude must be on PATH)
     npm run eval -- --only why-otp-guard
@@ -11,7 +11,14 @@ Unit tests (`npm test`) check the commands on small fixture repos. These check w
 
 Each case runs in a scratch worktree of its pinned commit with the skill installed the way a team installs it (`learn-code install --repo`), `learn-code` on PATH, and only project settings loaded (`--setting-sources project`, no MCP servers). Cases run concurrently and each prints as soon as it ends; `git worktree add` and `remove` on a clone shared by several cases are serialized. The learner's turns go through `claude -p` one after another in one session. The agent may read, search, and run `learn-code`, `git` and `gh`; it cannot edit files. Each reply is graded from the transcript by [grade.mjs](grade.mjs), with no model judging another. Transcripts and replies are saved to `~/.learn-code/evals/<model>/<id>/`, so two models can run at once.
 
-A clone is found by its `origin` remote (owner/name) in `~/StudioProjects`, `~/projects`, `~/code`, `~/src`, `~/dev`, `~/work`, `~/repos`, your home folder, and their direct children. Nothing is fetched; a clone without the commit is skipped. The clone's installed dependencies (`node_modules`, linked) and `local.properties` (an Android SDK path, copied) are brought into the case's worktree, as a teammate's checkout would have them; install dependencies in the clone once for cases that run tests.
+A clone is found by its `origin` remote (owner/name) in `~/StudioProjects`, `~/projects`, `~/code`, `~/src`, `~/dev`, `~/work`, `~/repos`, your home folder, and their direct children. Nothing is fetched; a clone without the commit is skipped. The clone's installed dependencies (`node_modules` and a top-level `.venv` or `venv`, linked) and `local.properties` (an Android SDK path, copied) are brought into the case's worktree, as a teammate's checkout would have them; install dependencies in the clone once for cases that run tests.
+
+**Cases anyone can run** are on public repositories: `jd/tenacity` (the `tenacity-*` cases) and `pingdotgg/t3code`. For tenacity:
+
+    git clone https://github.com/jd/tenacity ~/code/tenacity && cd ~/code/tenacity
+    git checkout 72a0d432ffbd14ef7f5d8d41798a3c296db53cfd
+    python3 -m venv .venv && .venv/bin/pip install -e '.[test]'
+    cd - && npm run eval -- --only tenacity-fence,tenacity-who-asyncio,tenacity-break-it
 
 ## A case
 

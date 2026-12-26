@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { receipts } from '../evals/grade.mjs';
+import { gradeTurn, receipts } from '../evals/grade.mjs';
 
 function tree(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'learn-code grade-'));
@@ -28,3 +28,16 @@ test('receipts must point at a real file and a line inside it; URLs are not rece
   ]);
 });
 
+test('a direct answer can finish without a quiz', t => {
+  const context = tree(t);
+  const grade = reply => gradeTurn({ reply, commands: [] }, { asks: false }, context).pass;
+  assert.equal(grade('It runs once.'), true);
+  assert.equal(grade('It runs once. What do you think happens next?'), false);
+});
+
+test('a challenge can describe the symptom without revealing the repair', t => {
+  const context = tree(t);
+  const grade = reply => gradeTurn({ reply, commands: [] }, { hides: ['if not self[.]enabled'] }, context).pass;
+  assert.equal(grade('A failing call ran five times with retries off.'), true);
+  assert.equal(grade('Add if not self.enabled before the loop.'), false);
+});

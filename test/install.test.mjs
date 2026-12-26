@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { install } from '../src/install.mjs';
+import { install } from '../packages/core/src/install.mjs';
 
 test('install --repo copies the skills, writes AGENTS.md, and makes CLAUDE.md import it', (t) => {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'learn-code-install-'));
@@ -26,13 +26,13 @@ test('install --repo copies the skills, writes AGENTS.md, and makes CLAUDE.md im
 });
 
 test('every learn-code command the skill names exists and has --help', () => {
-  const root = path.resolve(import.meta.dirname, '..', 'skills', 'learn-code');
+  const root = path.resolve(import.meta.dirname, '..', 'packages', 'core', 'skills', 'learn-code');
   const text = ['SKILL.md', ...fs.readdirSync(path.join(root, 'modes')).map((f) => path.join('modes', f))].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
   const named = new Set([...text.matchAll(/`learn-code ([a-z]+)\b/g)].map((m) => m[1]));
   for (const c of ['map', 'why', 'trace', 'who', 'areas', 'drill', 'progress', 'feedback']) assert.ok(named.has(c), `the skill names learn-code ${c}`);
   named.delete('doctor'); // checks the machine, not an evidence command
   for (const c of named) {
-    const r = spawnSync(process.execPath, [path.resolve(import.meta.dirname, '..', 'bin', 'learn-code.mjs'), c, '--help'], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [path.resolve(import.meta.dirname, '..', 'packages', 'core', 'bin', 'learn-code.mjs'), c, '--help'], { encoding: 'utf8' });
     assert.equal(r.status, 0, `learn-code ${c} --help: ${r.stderr}`);
     assert.match(r.stdout, new RegExp(`usage: learn-code ${c}\\b`), c);
   }

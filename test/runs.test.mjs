@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fixtureRepo, cli } from './evidence-helpers.mjs';
 import { tempRepo, storyboard, SERVICE } from './helpers.mjs';
-import { validate, loadRuns, prepare } from '../src/storyboard.mjs';
-import { MARK } from '../src/evidence/probe.mjs';
+import { validate, loadRuns, prepare } from '../packages/media/src/storyboard.mjs';
+import { MARK } from '../packages/core/src/evidence/probe.mjs';
 
 const SH = {
   'lib/charge.sh': 'charge() {\n  amount=$1\n  balance=$2\n  if [ "$amount" -le 0 ]; then\n    echo "refused"\n    return 1\n  fi\n  echo $((balance - amount))\n}\n',

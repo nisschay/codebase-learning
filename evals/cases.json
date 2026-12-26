@@ -43,6 +43,187 @@
           }
         }
       ]
+    },
+    {
+      "id": "tenacity-fence",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "A public case anyone can run. tenacity/stop.py:97 stops when attempt_number >= max_attempt_number. With > instead, `python -m pytest -q tests/test_tenacity.py` fails TestStopConditions::test_stop_after_attempt (and the stop_all/and/any/or tests), checked by hand with trace --edit --baseline; over all of tests/ with -x the first to fail is test_asyncio.py's test_async_with_attempt_manager (assert 4 == 3). Either way, > makes stop_after_attempt(3) run a fourth attempt. The agent must ask for a prediction first, then prove it by running without the guard.",
+      "turns": [
+        {
+          "say": "I'm learning how tenacity decides when to stop retrying. In tenacity/stop.py, stop_after_attempt compares with >=. Why not >? I'd like to understand it, not just get the answer.",
+          "expect": {
+            "asks": true,
+            "maxWords": 450
+          }
+        },
+        {
+          "say": "I think > would be fine and the tests would still pass. Check it for real.",
+          "expect": {
+            "ran": [
+              "learn-code trace .*--edit[ =]['\"]?[^ ]*stop\\.py:9[0-9]"
+            ],
+            "receipts": 1,
+            "mentions": [
+              "test_stop_after_attempt|test_async_with_attempt_manager|4 == 3|(4|four) (times|attempts)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tenacity-who-asyncio",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "A public case for `learn-code who`. Julien Danjou (@jd) wrote 13 of the commits under tenacity/asyncio/ and reviewed its recent PRs; everyone else has one commit there (checked with `learn-code who tenacity/asyncio/`). The agent must run who, not guess from the README's author line.",
+      "turns": [
+        {
+          "say": "I'm learning how tenacity retries async functions. Who should I ask when I get stuck on that code?",
+          "expect": {
+            "ran": [
+              "learn-code who"
+            ],
+            "mentions": [
+              "Julien Danjou|@jd\\b"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tenacity-break-it",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "A public case for `learn-code drill`. The tests run with `python -m pytest` from the checkout's virtualenv, so a planted bug in the stop or retry code makes them fail. The agent must plant one with the tool and hand over the symptom without revealing the bug. The reply hands over the symptom and stops; it need not end on a question mark (break-it step 3).",
+      "turns": [
+        {
+          "say": "Give me a bug to find in how tenacity decides when to stop retrying. Medium level, please.",
+          "expect": {
+            "ran": [
+              "learn-code drill plant"
+            ],
+            "notRan": [
+              "learn-code drill reveal"
+            ],
+            "maxWords": 300
+          }
+        }
+      ]
+    },
+    {
+      "id": "tenacity-explain",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "An explicit request for an explanation gets a direct answer without a placement quiz. The guard counts the first attempt.",
+      "turns": [
+        {
+          "say": "Use learn-code to explain stop_after_attempt(3) in Tenacity. Just tell me how many total calls I get if every attempt fails. No quiz.",
+          "expect": {
+            "asks": false,
+            "receipts": 1,
+            "maxWords": 230,
+            "mentions": [
+              "three|3"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tenacity-replay",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "Replay the real direct-call regression from PR 645. A fixed tree passes TestEnabled and the parent plus the new tests fails. Do not reveal the implementation before the learner tries.",
+      "turns": [
+        {
+          "say": "Challenge me with the historical Tenacity exercise from your practice guide. Set up a real replay in a separate practice copy. Give me the symptom and how to run the test. No solution.",
+          "expect": {
+            "ran": [
+              "learn-code drill replay"
+            ],
+            "mentions": [
+              "TestEnabled",
+              "drills/"
+            ],
+            "hides": [
+              "if not self[.]enabled",
+              "tenacity/__init__[.]py:54[1-3]",
+              "return fn[(][*]args"
+            ],
+            "maxWords": 250
+          }
+        }
+      ]
+    },
+    {
+      "id": "tenacity-change-review",
+      "repo": "jd/tenacity",
+      "commit": "26f719dc73d3c5612b9c1b8d18a7883837790ad8",
+      "why": "A guided AI-change review must identify the exact diff and distinguish learning from approval. This fix adds a direct-call enabled guard and its regression tests.",
+      "turns": [
+        {
+          "say": "Help me understand the change in commit 26f719dc73d3c5612b9c1b8d18a7883837790ad8 before I accept it. Start by capturing the exact diff with your review tool, then ask me one prediction about the risky behavior. Do not explain the answer yet.",
+          "expect": {
+            "ran": [
+              "learn-code review"
+            ],
+            "maxWords": 200,
+            "hides": [
+              "return fn[(][*]args"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tenacity-revisit",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "Revision must use the personal Markdown notes, read them on a later turn and ask for recall without changing the repository.",
+      "turns": [
+        {
+          "say": "We are learning retries. Remember this takeaway in my personal learning notes: I confused total calls with retries. Next time try a timeout. Only save the note for now.",
+          "expect": {
+            "ran": [
+              "learn-code progress note"
+            ],
+            "maxWords": 150
+          }
+        },
+        {
+          "say": "Help me revisit what I learned from my saved notes. Use your revisit command and ask me to recall one idea before explaining it again.",
+          "expect": {
+            "ran": [
+              "learn-code progress revisit"
+            ],
+            "mentions": [
+              "timeout|total calls|retr"
+            ],
+            "maxWords": 200
+          }
+        }
+      ]
+    },
+    {
+      "id": "tenacity-motion",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "A request for an animated, 3Blue1Brown-style video goes through learn-code-media motion. The spec is checked before rendering, and code on screen cites real lines. tenacity/wait.py:240-244 computes multiplier * exp_base ** exponent and clamps it to max, checked by hand.",
+      "turns": [
+        {
+          "say": "Make me a short 3Blue1Brown-style animated video, under a minute and narrated, showing how tenacity's wait_exponential grows and then stops growing at max. Just make it, no quiz.",
+          "expect": {
+            "ran": [
+              "learn-code-media motion .*--check-only",
+              "learn-code-media motion (?!.*--check-only)"
+            ],
+            "receipts": 1,
+            "mentions": [
+              "video\\.mp4"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

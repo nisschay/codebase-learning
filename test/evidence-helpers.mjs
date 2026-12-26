@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const BIN = path.resolve(import.meta.dirname, '..', 'bin', 'learn-code.mjs');
+export const BIN = path.resolve(import.meta.dirname, '..', 'packages', 'core', 'bin', 'learn-code.mjs');
 
-// commits: [{ files: { path: text | null }, author = 'Ada', message = 'change' }]
+// commits: [{ files: { path: text | null }, author = 'Ada', email = '<author>@example.com', message = 'change' }]
 export function fixtureRepo(commits) {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'learn code fixture-')));
   const dir = path.join(base, 'my repo');
@@ -17,7 +17,7 @@ export function fixtureRepo(commits) {
   const shas = [];
   let day = 1;
   for (const c of commits) shas.push(commit(c));
-  function commit({ files, author = 'Ada', message = 'change' }) {
+  function commit({ files, author = 'Ada', email = `${author.toLowerCase()}@example.com`, message = 'change' }) {
     for (const [f, text] of Object.entries(files)) {
       const p = path.join(dir, f);
       fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -25,7 +25,7 @@ export function fixtureRepo(commits) {
     }
     git('add', '-A');
     const date = `2026-01-${String(day++).padStart(2, '0')}T12:00:00Z`;
-    execFileSync('git', ['-C', dir, '-c', `user.name=${author}`, '-c', `user.email=${author.toLowerCase()}@example.com`, 'commit', '-qm', message], { env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
+    execFileSync('git', ['-C', dir, '-c', `user.name=${author}`, '-c', `user.email=${email}`, 'commit', '-qm', message], { env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
     return git('rev-parse', 'HEAD');
   }
   return { dir, shas, git, commit: (c) => { const s = commit(c); shas.push(s); return s; }, cleanup: () => fs.rmSync(base, { recursive: true, force: true }) };

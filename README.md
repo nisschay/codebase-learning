@@ -1,84 +1,68 @@
 # learn-code
 
-Turn your coding agent into a teacher for your codebase. It teaches in conversation, and makes reading pages and narrated videos from the real code.
+Understand the code you work on, inside Codex or Claude Code.
 
-AI answers make people feel they understand code they could not change on their own. learn-code makes the agent teach instead: it asks before it explains, cites a `path:line` for every claim, and checks answers by running the code. It knows no language, so a Kotlin app, a Swift app, a Python backend and a TypeScript monorepo all work the same.
+- **Explain** gives a direct answer with source links.
+- **Teach** asks you to predict, checks your answer and shows the missing step.
+- **Challenge** gives you a real bug and keeps the repair hidden until you try.
 
-## Quick start
+Ask “Explain what my AI changed”, “Follow one message through the app” or “Give me a past bug to fix”.
+
+## Install
+
+The npm release is prepared but not published. With Node 22+ and Git, clone this repository and run one command.
 
 ```sh
-git clone https://github.com/nisschay/codebase-learning && cd codebase-learning
-npm install && npm link                        # puts `learn-code` on your PATH
-learn-code install --repo ~/code/your-app      # adds the skill and an AGENTS.md block; commit them
+npm run setup
 ```
 
-Then ask your agent things like:
+Use `npm run setup:video` to include narrated videos and reading pages. Video currently needs Claude Code, an Apple Silicon Mac, ffmpeg, uv and Chromium. Setup checks these requirements. Open a new agent session after installation.
 
-- "I'm new here. Where should I start?"
-- "Walk me through how billing works."
-- "Why is this retry here? Can I delete it?"
-- "Help me understand this diff before I merge it."
-- "Give me a bug to find in the retry code."
-- "Who should I ask about the payment webhooks?"
+See [installation and release steps](docs/install.md).
 
-## How it works
+## Try it
 
-![The learner asks; the agent with the learn-code skill reads the code and uses the learn-code tools for what reading cannot show: why and who, trace and drill, map and areas, and progress](docs/images/how-it-works.svg)
-
-The agent reads the code itself. The `learn-code` command only does what reading cannot:
-
-| Command | What it shows |
+| What you want | Ask or run |
 | --- | --- |
-| `learn-code map` | The team's guides, build and CI files, the files that change most, who knows each area |
-| `learn-code areas` | The repo's areas as the agent wrote them, checked against the commit, and which ones you said you know, so the agent starts next to them |
-| `learn-code why <file>:<line>` | The commits, PRs, review comments and issues behind those lines |
-| `learn-code who <file>:<line>` | Who still around knows that code, from who wrote it and who reviewed it |
-| `learn-code trace "<test command>" --probe ...` | Runs the repo's own tests in a scratch copy with a print added, and shows the real values |
-| `learn-code trace ... --edit <lines>= --baseline` | Deletes lines and reports which tests fail only without them, or that none do |
-| `learn-code drill plant ...` | A copy of the code with one real bug planted that the tests catch; you find and fix it, with hints one step at a time |
-| `learn-code progress` | Your past checks: how well your confidence matched your score, and your weak points |
+| Understand AI-written code | “Help me understand this change before I accept it.” |
+| Review the exact saved change | `learn-code review --working` |
+| Pick a real bug | `learn-code practice list` |
+| Start a verified exercise | `learn-code practice start missing-pause --repo /path/to/tenacity` |
+| Follow a feature across projects | “Teach me how this client request reaches the server.” |
+| Save a takeaway | `learn-code progress note "Next time, test a timeout."` |
+| Revisit it later | “Revisit what I learned in this repo.” |
+| Share a lesson | `learn-code walkthrough export <id> --out lesson.html` |
 
-Everything that runs code does it in a throwaway `git worktree`. Your checkout is never touched.
+[Four real bug exercises and a review example](docs/practice.md) explain how to get started. Run `learn-code --help` for all commands.
 
-## Reading pages
+The agent reads and explains code. The tools provide Git history, exact revisions and actual test results. Experiments use scratch copies. Run only trusted projects and commands, since copies can share dependencies and environment variables.
 
-```sh
-learn-code --repo . --mode read --question "How does a retry decide to stop?"
-```
-
-One HTML file with the real code in rows and each row translated into plain words beside it, a check after every other stretch, a glossary on hover, and who to ask about each stretch. **Try it first** covers the notes so you translate each row yourself before you look. Claude picks the stretches; every range is checked against the commit and every line that is not blank must have a note.
-
-![A reading page: real code in rows on the left, the plain-words note for each row on the right, a section list with progress on the side](docs/images/read-page.jpg)
-
-## Videos
+## Make a video
 
 ```sh
-learn-code --repo ~/code/your-app                                   # asks what you want, step by step
-learn-code --repo . --question "How does a message reach the model?" --style tour --yes
+learn-code-media --repo . --question "Why did retries run five times?" --depth short --yes
 ```
 
-| Tour | Worked example | What breaks |
-| --- | --- | --- |
-| ![A tour scene: the stops along the top, the code, and a table of how task IDs are matched](docs/images/look-tour.jpg) | ![A debugger scene: dark, a call stack along the top, and a watch panel with values a real run printed, old ones struck out](docs/images/look-example.jpg) | ![An experiment scene: grid paper, a guard scoreboard, deleted lines struck through, test counts and a Caught stamp](docs/images/look-breaks.jpg) |
+For a launch reel, an animated explainer in the style of 3Blue1Brown, or any other kind of video, ask your agent. It writes the scenes as a spec, and `learn-code-media motion spec.json` checks every code line, diff, PR and number against git and GitHub before rendering. The format is in [packages/media/motion/README.md](packages/media/motion/README.md).
 
-*One question about T3 Code's background wait tool, in three of the video looks.*
+A saved run contains the video, stills, subtitles and a transcript. Subtitle timing is approximate. Review the result before sharing. Use public or approved code for public posts. HTML lessons work offline and omit repository folder paths and personal progress. Their authored explanations and source references remain in the file.
 
-| Kind | Flag |
-| --- | --- |
-| A part of the code | `--question "..."` with `--style tour`, `bigpicture` or `why` |
-| One real input, with the values a real run printed at each step, as a debugger session | `--style example` |
-| What breaks when you delete the important lines, from real test runs, as an experiment with a scoreboard | `--style breaks` |
-| A pull request or stack | `--pr 644` |
-| What changed recently | `--changes 7d` |
+## Share on a GitHub pull request
 
-Claude writes the storyboard from the code, a local voice (Kokoro, no API key) reads it, and every code range on screen is checked against the commit. Needs Claude Code, ffmpeg and [uv](https://docs.astral.sh/uv/) on an Apple Silicon Mac; run `learn-code doctor` to check. `--depth glance|standard|deep` sets the length (2, 5 or 12 minutes), `--audience` the viewer, and `--note` anything else in your own words (what to spend the time on, what you already know, what to leave out).
+Enable Pull Request Artifacts in your GitHub account's Feature preview, authenticate gh, and install its official extension with gh extension install github/gh-pr-artifact.
 
-## Does the teaching work?
+    learn-code artifact --pr https://github.com/owner/repo/pull/123 --file lesson.html --commit <full-SHA>
 
-`npm run eval` gives a real agent learner conversations on real repositories (Android, iOS, web, a Python backend and T3 Code) and grades each reply from the transcript: did it run the right tools, does every `path:line` exist, did it ask before explaining. Cases run in parallel; a full run takes about 3 minutes. See [evals/README.md](evals/README.md).
+This prepares the upload. Add --publish to send it to the PR's Artifacts tab. Use a Markdown report and --attach explainer.mp4 for video. The commit must identify the code the lesson actually describes. Reusing --name updates your own artifact. GitHub's preview may change. See [GitHub's reference](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts).
 
-## More
+## Develop
 
-- [docs/architecture.md](docs/architecture.md): how the pipeline and the tools fit together, and where everything lives
-- [docs/research/coding-struggles.md](docs/research/coding-struggles.md): the research behind the skill's design
-- [AGENTS.md](AGENTS.md): working on learn-code itself
+```sh
+npm ci
+npx playwright install chromium
+npm run check
+```
+
+Changes to tools or skills also run `npm run eval`. These agent-based evaluations cost money and need local clones. See [evals](evals/README.md).
+
+The core and media ship separately. Read [the architecture](docs/architecture.md) before changing either. Publish neither package until the release steps and checks pass.

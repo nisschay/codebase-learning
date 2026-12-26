@@ -1,0 +1,22 @@
+name: Package release candidates
+on:
+  workflow_dispatch:
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check
+      - run: mkdir -p artifacts && npm pack --workspace learn-code --workspace learn-code-media --pack-destination artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-packages
+          path: artifacts/*.tgz

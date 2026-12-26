@@ -6,9 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fixtureRepo, cli } from './evidence-helpers.mjs';
-import { openRepo } from '../src/evidence/repo.mjs';
-import { checkAreas } from '../src/evidence/areas.mjs';
-import { checkLesson } from '../src/read.mjs';
+import { openRepo } from '../packages/core/src/evidence/repo.mjs';
+import { checkAreas } from '../packages/core/src/evidence/areas.mjs';
+import { checkLesson } from '../packages/media/src/read.mjs';
 
 const ADD = 'a=$1\nb=$2\necho $((a + b))\n';
 const TEST = 'out=$(sh add.sh 2 3)\nif [ "$out" = 5 ]; then echo "ok add"; else echo "FAIL add: expected 5, got $out"; exit 1; fi\n';
@@ -53,6 +53,9 @@ test('areas and reading lessons are checked against the commit', () => {
     assert.match(checkLesson(lesson([{ start: 1, end: 1, text: 'Define f.' }]), repo).join('\n'), /line 3 of src\/a\.py has no note/);
     assert.match(checkLesson(lesson([{ start: 1, end: 9, text: 'All.' }]), repo).join('\n'), /outside the section/);
     assert.match(checkLesson(lesson([{ start: 1, end: 3, text: 'All.' }], { glossary: [{ term: 'monad', plain: 'p' }] }), repo).join('\n'), /"monad" is not used/);
+    const past = lesson([{ start: 1, end: 4, text: 'All.' }]);
+    past.sections[0].end = 4;
+    assert.match(checkLesson(past, repo).join('\n'), /lines 1-4 are not in src\/a\.py, which has 3 lines/, 'the newline at the end of a file does not start a fourth line');
   } finally {
     r.cleanup();
   }
@@ -74,6 +77,22 @@ test('areas rate records what the learner knows and starts next to it', () => {
     assert.equal(rated.code, 0, rated.err);
     assert.match(rated.out, /Start here, in order:\n1\. API \(fuzzy, next to UI, which you know\)/);
     assert.match(cli(['progress'], { cwd: r.dir, home }).out, /knows UI; fuzzy on API; new to DB, JOBS\./);
+  } finally {
+    r.cleanup();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('feedback takes every learn-code command, and progress a whole-number confidence', () => {
+  const r = fixtureRepo([{ files: { 'a.sh': 'echo a\n' } }]);
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-home-'));
+  try {
+    for (const c of ['who', 'areas', 'drill', 'trace', 'skill']) {
+      const res = cli(['feedback', 'add', '--command', c, '--note', 'a.sh:1: printed x, is y'], { cwd: r.dir, home });
+      assert.equal(res.code, 0, `${c}: ${res.err}`);
+    }
+    assert.match(cli(['feedback', 'add', '--command', 'bank', '--note', 'n'], { cwd: r.dir, home }).err, /--command must be one of/);
+    assert.match(cli(['progress', 'add', '--part', 'p', '--confidence', '3.5', '--score', '1/2'], { cwd: r.dir, home }).err, /whole number from 1 to 5/);
   } finally {
     r.cleanup();
     fs.rmSync(home, { recursive: true, force: true });

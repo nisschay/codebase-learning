@@ -1,0 +1,34 @@
+{
+  "name": "learn-code",
+  "version": "0.1.0",
+  "description": "Teach a codebase through a coding-agent skill, git evidence, real runs and learning drills.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "learn-code": "bin/learn-code.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills",
+    "integrations",
+    "library"
+  ],
+  "exports": {
+    "./repo": "./src/evidence/repo.mjs",
+    "./scratch": "./src/evidence/scratch.mjs",
+    "./who": "./src/evidence/who.mjs",
+    "./git": "./src/git.mjs",
+    "./paths": "./src/paths.mjs",
+    "./errors": "./src/errors.mjs",
+    "./cli": "./bin/learn-code.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nisschay/codebase-learning.git",
+    "directory": "packages/core"
+  }
+}
