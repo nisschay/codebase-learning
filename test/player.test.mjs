@@ -8,7 +8,7 @@ import { layoutCheck } from '../packages/media/src/render.mjs';
 import { prepare } from '../packages/media/src/storyboard.mjs';
 import { tempRepo, storyboard, SERVICE } from './helpers.mjs';
 
-test('intro, chapter and quiz labels stay inside the card padding and above its content', async (t) => {
+test('intro, chapter, quiz and plain-words labels stay inside the card padding and above its content', async (t) => {
   const r = tempRepo({ 'app/service.py': SERVICE });
   t.after(r.cleanup);
   const browser = await chromium.launch();
@@ -23,11 +23,20 @@ test('intro, chapter and quiz labels stay inside the card padding and above its 
       say: 'First we read the input, then send the message.' },
     { id: 'quiz', station: 'send', title: 'Check your understanding', code: [],
       visual: { kind: 'question', prompt: 'What happens first?', items: [{ label: 'Read' }, { label: 'Send' }], answer: 'Read', correct: 0 },
-      say: 'Which step happens first?', reveal: 'We read the input before sending.' });
+      say: 'Which step happens first?', reveal: 'We read the input before sending.' },
+    { id: 'plain', station: 'send', title: 'What changes', code: [], aside: 'The message is sent once, even when the user taps twice.',
+      visual: { kind: 'checklist', items: [{ label: 'Sent once' }, { label: 'Taps ignored' }] },
+      say: 'Now the message is sent once, and a second tap is ignored.' });
+    sb.stations = [{ id: 'send', label: 'A long first stop' }, { id: 'store', label: 'A long last stop' }];
     const data = prepare(sb, r.dir);
     await page.evaluate(d => window.init(d), data);
+    // Station labels stay inside the page margins, even at the two ends of the line.
+    const edges = await page.evaluate(() => [...document.querySelectorAll('.slab')].map(l => {
+      const range = document.createRange(); range.selectNodeContents(l); const b = range.getBoundingClientRect(); return [b.left, b.right];
+    }));
+    for (const [left, right] of edges.filter(([l, r]) => r > l)) assert.ok(left >= 120 && right <= 1800, `${style}: station label at ${left}..${right} runs past the margins`);
     let start = 0;
-    for (const sc of data.scenes.slice(0, 3)) {
+    for (const sc of data.scenes.slice(0, 4)) {
       const geometry = await page.evaluate(time => {
         window.renderAt(time);
         const card = [...document.querySelectorAll('.qcard,.side')].find(e => e.closest('.scene').style.display !== 'none');

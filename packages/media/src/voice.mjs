@@ -8,7 +8,8 @@ import { THINK } from './storyboard.mjs';
 import { speakable } from './text.mjs';
 
 const VOICE = { model: 'mlx-community/Kokoro-82M-bf16', voice: 'af_heart', lang: 'a' };
-const UVX = ['--python', '3.12', '--from', 'mlx-audio[tts]', '--with', 'misaki[en]'];
+// torch 2.16 removed torch.jit.script, which spaCy's curated-transformers (pulled in by misaki) still calls at import.
+const UVX = ['--python', '3.12', '--from', 'mlx-audio[tts]', '--with', 'misaki[en]', '--with', 'torch<2.16'];
 const OFFLINE = { ...process.env, UV_OFFLINE: '1', HF_HUB_OFFLINE: '1' };
 const probe = (f) => +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).trim();
 
