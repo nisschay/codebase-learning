@@ -10,7 +10,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing the pipeline o
 - Tool tests use temp git repos (`fixtureRepo` in `test/evidence-helpers.mjs`, whose path has spaces), in a language learn-code has no code for (shell scripts) where it matters; anything that runs code asserts afterwards that no scratch worktree is left (`worktrees(dir) === 1`).
 - Patterns passed to `repo.grep` use POSIX classes only (see "Things that look odd" in the architecture doc).
 - When you change a tool, run it on a large real repository, read-only, and read the output as a learner would. A test keeps every `learn-code <command>` the skill names real.
-- A change to the skill or a tool runs `npm run eval`: every case, on Android, web, iOS and a backend. It calls `claude -p` and costs money; `--only <id>` for one case while iterating.
+- A change to the skill or a tool runs `npm run eval`: every case, on tenacity (Python) and t3code (TypeScript); see evals/README.md for setting them up. It calls `claude -p` and costs money; `--only <id>` for one case while iterating.
 
 ## Getting better from use (the maintainer loop)
 
