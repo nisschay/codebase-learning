@@ -25,6 +25,8 @@ See [installation and release steps](docs/install.md).
 | What you want | Ask or run |
 | --- | --- |
 | Understand AI-written code | “Help me understand this change before I accept it.” |
+| Predict the impact before reading the patch | `learn-code review --predict` |
+| Explore one part of a saved team map | `learn-code areas --focus <id>` |
 | Review the exact saved change | `learn-code review --working` |
 | Pick a real bug | `learn-code practice list` |
 | Start a verified exercise | `learn-code practice start missing-pause --repo /path/to/tenacity` |
@@ -33,7 +35,9 @@ See [installation and release steps](docs/install.md).
 | Revisit it later | “Revisit what I learned in this repo.” |
 | Share a lesson | `learn-code walkthrough export <id> --out lesson.html` |
 
-[Four real bug exercises and a review example](docs/practice.md) explain how to get started. Run `learn-code --help` for all commands.
+[Two interactive lessons](docs/learning-paths.md) take you through a retry deadline and a handler test that uses a mock. Both finish with a new problem to solve independently.
+
+[Four historical bugs, an async follow-up and a review example](docs/practice.md) explain how to get started. Run `learn-code --help` for all commands.
 
 The agent reads and explains code. The tools provide Git history, exact revisions and actual test results. Experiments use scratch copies. Run only trusted projects and commands, since copies can share dependencies and environment variables.
 
@@ -43,7 +47,7 @@ The agent reads and explains code. The tools provide Git history, exact revision
 learn-code-media --repo . --question "Why did retries run five times?" --depth short --yes
 ```
 
-For a launch reel, an animated explainer in the style of 3Blue1Brown, or any other kind of video, ask your agent. It writes the scenes as a spec, and `learn-code-media motion spec.json` checks every code line, diff, PR and number against git and GitHub before rendering. The format is in [packages/media/motion/README.md](packages/media/motion/README.md).
+For a launch reel, an animated explainer in the style of 3Blue1Brown, or any other kind of video, ask your agent. It writes the scenes as a spec, and `learn-code-media motion spec.json` checks code ranges, diff counts, PRs and the existence of sources for metrics. Verify numeric claims against their sources before sharing. The format is in [packages/media/motion/README.md](packages/media/motion/README.md).
 
 A saved run contains the video, stills, subtitles and a transcript. Subtitle timing is approximate. Review the result before sharing. Use public or approved code for public posts. HTML lessons work offline and omit repository folder paths and personal progress. Their authored explanations and source references remain in the file.
 

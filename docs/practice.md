@@ -22,6 +22,8 @@ learn-code drill replay "python -m pytest -q tests/test_tenacity.py::TestEnabled
   --fix 26f719dc73d3c5612b9c1b8d18a7883837790ad8 --test-file tests/test_tenacity.py
 ```
 
+Once the selected checks pass, find another caller that relies on the same guarantee. Try `learn-code practice start retries-off-async` in the original clone before asking for the historical patch. This opens a separate copy with the asynchronous tests. The full historical patch reveals both solutions.
+
 ## 2. The missing pause
 
 A retry policy requests a one-second pause. The recorded delay is zero. Make the policy work and keep support for turning waits off.
@@ -57,7 +59,7 @@ Open the printed practice folder in your editor. Make your change **there**. Kee
 learn-code drill check d1
 ```
 
-Name one case that would have hidden this bug. When ready, compare your solution with the original.
+A check records your attempt locally and keeps the original answer hidden. Passing means the selected tests passed with an edit. Name one case that would have hidden this bug. When ready, compare your solution with the original.
 
 ```sh
 learn-code drill reveal d1

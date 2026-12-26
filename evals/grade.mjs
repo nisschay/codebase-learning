@@ -65,8 +65,17 @@ const ending = (s) => s.trim().split(/\n\s*\n/).filter((p) => p.trim()).slice(-3
 const words = (s) => (s.match(/\S+/g) || []).length;
 
 // expect: { ran: [regex], ranSoFar: [regex] (this turn or an earlier one), notRan: [regex], receipts: <min valid>, asks: bool, maxWords: n, mentions: [regex], hides: [regex] }
-export function gradeTurn(t, expect = {}, { root, files, earlier = [] }) {
+export function gradeTurn(t, expect = {}, { root, files, earlier = [], traces = [], commit }) {
   const fails = [];
+  if (!t.reply.trim()) fails.push('no final reply');
+  if (expect.regression) {
+    const { file, line, replacement, failure } = expect.regression;
+    const observed = traces.some(({ commit: at, ops, before, result }) =>
+      at === commit && before?.code === 0 && !before.timedOut && result?.code === 1 && !result.timedOut &&
+      ops.some(op => op.kind === 'edit' && op.file === file && op.start <= line && op.end >= line && new RegExp(replacement).test(op.code)) &&
+      new RegExp(failure, 'i').test([...(result.failed || []), ...(result.failLines || []), result.tail].join('\n')));
+    if (!observed) fails.push(`no passing baseline and matching regression at ${file}:${line} on ${commit}`);
+  }
   if (t.error) fails.push(`the run ended with ${t.error}`);
   for (const r of expect.ran || []) if (!t.commands.some((c) => new RegExp(r).test(c))) fails.push(`never ran a command matching /${r}/`);
   for (const r of expect.ranSoFar || []) if (![...earlier, ...t.commands].some((c) => new RegExp(r).test(c))) fails.push(`never ran a command matching /${r}/ by this turn`);

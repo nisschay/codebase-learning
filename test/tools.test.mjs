@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fixtureRepo, cli } from './evidence-helpers.mjs';
+import { fixtureRepo, cli, worktrees } from './evidence-helpers.mjs';
 import { openRepo } from '../packages/core/src/evidence/repo.mjs';
 import { checkAreas } from '../packages/core/src/evidence/areas.mjs';
 import { checkLesson } from '../packages/media/src/read.mjs';
@@ -29,8 +29,12 @@ test('drill plants the candidate the tests catch, judges guesses, and sees the f
     assert.match(cli(['drill', 'guess', id, '--at', 'add.sh:3'], { cwd: r.dir, home }).out, /\*\*Yes: add\.sh:3/);
     assert.match(cli(['drill', 'check', id], { cwd: r.dir, home }).out, /\*\*Not fixed yet/);
     fs.writeFileSync(path.join(meta.copy, 'add.sh'), ADD);
-    assert.match(cli(['drill', 'check', id], { cwd: r.dir, home }).out, /\*\*Fixed:/);
+    assert.match(cli(['drill', 'check', id], { cwd: r.dir, home }).out, /\*\*Selected checks passed:/);
     assert.match(cli(['drill', 'reveal', id, '--hints', '2'], { cwd: r.dir, home }).out, /a - b/);
+    const revisit = cli(['progress', 'revisit'], { cwd: r.dir, home });
+    assert.match(revisit.out, /answer shown.*2 hints/);
+    assert.doesNotMatch(revisit.out, /add.sh:3|a - b/);
+    assert.equal(worktrees(r.dir), 1);
   } finally {
     r.cleanup();
     fs.rmSync(home, { recursive: true, force: true });
@@ -77,6 +81,15 @@ test('areas rate records what the learner knows and starts next to it', () => {
     assert.equal(rated.code, 0, rated.err);
     assert.match(rated.out, /Start here, in order:\n1\. API \(fuzzy, next to UI, which you know\)/);
     assert.match(cli(['progress'], { cwd: r.dir, home }).out, /knows UI; fuzzy on API; new to DB, JOBS\./);
+    r.commit({ files: { 'api/a.py': null, 'jobs/c.py': 'new' } });
+    const focus = cli(['areas', '--focus', 'api'], { cwd: r.dir, home });
+    assert.equal(focus.code, 0, focus.err);
+    assert.match(focus.out, /UI calls API/);
+    assert.match(focus.out, /API reads from DB/);
+    assert.match(focus.out, /Recheck.*API/);
+    assert.doesNotMatch(focus.out, /JOBS/);
+    assert.equal(cli(['areas', '--focus', 'gone'], { cwd: r.dir, home }).code, 2);
+    assert.equal(worktrees(r.dir), 1);
   } finally {
     r.cleanup();
     fs.rmSync(home, { recursive: true, force: true });
@@ -92,6 +105,9 @@ test('feedback takes every learn-code command, and progress a whole-number confi
       assert.equal(res.code, 0, `${c}: ${res.err}`);
     }
     assert.match(cli(['feedback', 'add', '--command', 'bank', '--note', 'n'], { cwd: r.dir, home }).err, /--command must be one of/);
+    const check = cli(['progress', 'add', '--part', 'p', '--confidence', '4', '--score', '1/2'], { cwd: r.dir, home });
+    assert.match(check.out, /4\/5.*1\/2/);
+    assert.doesNotMatch(cli(['progress'], { cwd: r.dir, home }).out, /confidence 75%/);
     assert.match(cli(['progress', 'add', '--part', 'p', '--confidence', '3.5', '--score', '1/2'], { cwd: r.dir, home }).err, /whole number from 1 to 5/);
   } finally {
     r.cleanup();

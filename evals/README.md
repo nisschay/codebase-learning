@@ -3,7 +3,7 @@
 Unit tests (`npm test`) check the commands on small fixture repos. These check what matters in the end: an agent that follows `packages/core/skills/learn-code/SKILL.md` on a real codebase asks before it explains, cites lines that exist, runs things instead of guessing, and lands on the facts a person verified by hand.
 
     npm run eval                           # every case whose repository is cloned here (claude must be on PATH)
-    npm run eval -- --only why-otp-guard
+    npm run eval -- --only tenacity-fence
     npm run eval -- --model haiku          # the model to grade (default sonnet); --budget <usd> per turn (default 5)
     npm run eval -- --repos ~/clones       # also look in this folder (or set LEARN_CODE_EVAL_REPOS, colon-separated)
     npm run eval -- --jobs 2               # cases running at once (default 4); the turns within a case stay sequential
@@ -39,3 +39,17 @@ Every turn also fails on a receipt that does not exist (a file that is not there
 ## Where cases come from
 
 Every miss recorded with `learn-code feedback add` is a candidate, and so is any session where the agent taught something wrong. See the maintainer loop in [AGENTS.md](../AGENTS.md).
+
+## What a passing case means
+
+The cases check observable teaching behavior. They cannot measure whether a learner retains an idea. The review and revision cases continue through a misconception and a new decision. The replay case revisits a revealed drill with no notes.
+
+A turn with a `regression` expectation uses the CLI trace log for that turn. It must show a passing baseline at the pinned commit, the specified edit, and a matching failed test without a timeout. A command string alone cannot pass. A turn with `video: true` must also produce a nonempty MP4 in the isolated run folder. Keep a rejected counterexample and a correct paraphrase in [the grader tests](../test/grade.test.mjs) when tightening a check.
+
+## Can a developer repair a new bug seven days later?
+
+1. Before teaching, reserve a different failure in the same repository that depends on the same principle. Verify the failure and repair in a scratch copy. Keep the task out of the lesson, follow-ups and any revealed diff. For example, revealing the full `retries-off` patch exposes the async repair too.
+2. A week later, give the learner the symptom, a clean practice copy and the test command. Let them use the code, debugger and tests. Ask for a diagnosis, a repair and an explanation of which behavior must stay the same. Offer help on request and record when it began.
+3. Count an independent repair when the learner locates the decision, explains the constraint and passes both the reproduction and a separate regression check before help or a reveal. Accept alternative implementations. Report independent repairs out of everyone who attempted the unseen task. Report assisted attempts, prior exposure and missed follow-ups separately.
+
+The CLI can verify selected checks and record reveals. A person must assess the explanation and whether the learner worked independently.

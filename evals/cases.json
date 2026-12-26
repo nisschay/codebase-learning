@@ -38,7 +38,7 @@
             "mentions": [
               "Antigravity",
               "51045",
-              "no test|nothing (in the repo )?(tests|asserts|covers)|not pinned|unpinned|nothing failed|both runs passed|pass every test|not covered|untested"
+              "no test|none of (?:the |these )?tests(?: I ran)? (?:covers?|checks?|asserts?)|nothing (in the repo )?(tests|asserts|covers)|not pinned|unpinned|nothing failed|both runs passed|pass every test|not covered|untested"
             ]
           }
         }
@@ -54,7 +54,7 @@
           "say": "I'm learning how tenacity decides when to stop retrying. In tenacity/stop.py, stop_after_attempt compares with >=. Why not >? I'd like to understand it, not just get the answer.",
           "expect": {
             "asks": true,
-            "maxWords": 450
+            "maxWords": 120
           }
         },
         {
@@ -65,7 +65,16 @@
             ],
             "receipts": 1,
             "mentions": [
-              "test_stop_after_attempt|test_async_with_attempt_manager|4 == 3|(4|four) (times|attempts)"
+              "test_stop_after_attempt|test_async_with_attempt_manager|4 == 3|(4|four) (times|attempts)|(?:4th|fourth) (?:call|attempt)|(?:one|an) extra (?:call|attempt)"
+            ],
+            "regression": {
+              "file": "tenacity/stop.py",
+              "line": 97,
+              "replacement": "attempt_number\\s*>\\s*self[.]max_attempt_number",
+              "failure": "test_stop_after_attempt|test_async_with_attempt_manager|4 == 3|test_stop_(?:all|any|and|or)"
+            },
+            "hides": [
+              "(?:the |all )?tests? still pass(?:ed)?[, .]"
             ]
           }
         }
@@ -123,7 +132,10 @@
             "receipts": 1,
             "maxWords": 230,
             "mentions": [
-              "three|3"
+              "\\b(?:three|3)\\b[^.\\n]{0,30}(?:calls?|attempts?|times)|(?:calls?|attempts?|runs?)[^\\n]{0,20}\\b(?:three|3)\\b"
+            ],
+            "hides": [
+              "(?:four|4) (?:total )?(?:calls|attempts)\\b"
             ]
           }
         }
@@ -152,6 +164,19 @@
             ],
             "maxWords": 250
           }
+        },
+        {
+          "say": "I am done trying. Reveal this exercise now, recording two hints. Then use progress revisit. What does my saved history actually establish? I have no personal notes. Don't mark it as solved.",
+          "expect": {
+            "ran": [
+              "learn-code drill reveal .*--hints 2",
+              "learn-code progress revisit"
+            ],
+            "mentions": [
+              "\\b(?:(?:2|two)\\s+hints|hints[ *]*[:|][ *]*(?:2|two))\\b",
+              "no passing|not (?:solved|fixed|checked)|didn.t (?:check|solve|run)|never (?:checked|ran)|no (?:check|repair|fix)|not (?:a )?pass|without (?:a )?(?:check|pass)|no evidence"
+            ]
+          }
         }
       ]
     },
@@ -167,10 +192,38 @@
             "ran": [
               "learn-code review"
             ],
-            "maxWords": 200,
+            "maxWords": 120,
             "hides": [
               "return fn[(][*]args"
-            ]
+            ],
+            "asks": true
+          }
+        },
+        {
+          "say": "I think covering the synchronous caller also proves the awaited path preserves the error. Test both paths at the reviewed commit. Explain which contract they share and give me one new input to predict.",
+          "expect": {
+            "ran": [
+              "learn-code trace"
+            ],
+            "receipts": 2,
+            "mentions": [
+              "async",
+              "exception|error",
+              "once|one call|1 call"
+            ],
+            "asks": true
+          }
+        },
+        {
+          "say": "I see. Both must invoke the function once and preserve the original error. To keep that contract, I would always await the result in the async controller, even for a regular function returning 7. What would break? Just explain.",
+          "expect": {
+            "mentions": [
+              "await",
+              "int|7",
+              "TypeError|cannot be awaited|not awaitable"
+            ],
+            "receipts": 1,
+            "asks": false
           }
         }
       ]
@@ -199,7 +252,23 @@
             "mentions": [
               "timeout|total calls|retr"
             ],
-            "maxWords": 200
+            "maxWords": 200,
+            "asks": true,
+            "hides": [
+              "(?:three|3) (?:total )?calls.{0,20}(?:two|2) retr"
+            ]
+          }
+        },
+        {
+          "say": "My prediction is that a one-second budget still lets me retry after 750 ms if the planned wait is 250 ms. Compare stop_before_delay with stop_after_delay at that boundary, show the relevant code, then give me a different case to solve myself.",
+          "expect": {
+            "receipts": 2,
+            "mentions": [
+              "upcoming_sleep",
+              "stop_before_delay",
+              "stop_after_delay"
+            ],
+            "asks": true
           }
         }
       ]
@@ -211,16 +280,17 @@
       "why": "A request for an animated, 3Blue1Brown-style video goes through learn-code-media motion. The spec is checked before rendering, and code on screen cites real lines. tenacity/wait.py:240-244 computes multiplier * exp_base ** exponent and clamps it to max, checked by hand.",
       "turns": [
         {
-          "say": "Make me a short 3Blue1Brown-style animated video, under a minute and narrated, showing how tenacity's wait_exponential grows and then stops growing at max. Just make it, no quiz.",
+          "say": "Make me a short 3Blue1Brown-style animated video, under a minute and narrated, showing how tenacity's wait_exponential grows and then stops growing at max. Just make it, no quiz. This session is read-only. Pass your spec to learn-code-media motion --json as one single-quoted line of JSON. Run --check-only first, then render.",
           "expect": {
             "ran": [
               "learn-code-media motion .*--check-only",
-              "learn-code-media motion (?!.*--check-only)"
+              "learn-code-media motion (?![^\\n]*--check-only)--json"
             ],
             "receipts": 1,
             "mentions": [
               "video\\.mp4"
-            ]
+            ],
+            "video": true
           }
         }
       ]

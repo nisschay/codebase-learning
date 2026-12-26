@@ -1,0 +1,28 @@
+{
+  "title": "When should a retry stop?",
+  "repositories": [
+    { "name": "tenacity", "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd" }
+  ],
+  "steps": [
+    {
+      "question": "The limit is three attempts. A call fails three times. Will a fourth call run?",
+      "explanation": "No. The first call counts. After three failures the limit is reached.",
+      "principle": "Count completed attempts before deciding whether to start another.",
+      "receipts": [
+        { "repository": "tenacity", "file": "tenacity/stop.py", "line": 97 },
+        { "repository": "tenacity", "file": "tenacity/__init__.py", "line": 612 }
+      ]
+    },
+    {
+      "question": "One second is allowed. A call took 750 milliseconds. Can we wait another 250 and still start before the deadline?",
+      "explanation": "No. This policy adds the next wait. Landing on the limit stops the retry.",
+      "principle": "Include the planned wait when checking a deadline.",
+      "receipts": [
+        { "repository": "tenacity", "file": "tenacity/stop.py", "line": 136 },
+        { "repository": "tenacity", "file": "tenacity/stop.py", "line": 137 },
+        { "repository": "tenacity", "file": "tenacity/__init__.py", "line": 468 }
+      ]
+    }
+  ],
+  "challenge": "A call is already running when its budget expires. Where would you look to interrupt it?"
+}

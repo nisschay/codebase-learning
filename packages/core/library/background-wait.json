@@ -1,0 +1,37 @@
+{
+  "title": "What did the handler test prove?",
+  "repositories": [
+    { "name": "t3code", "commit": "29426f3f6a003d84adc4535ff454b03b7d3dc406" }
+  ],
+  "steps": [
+    {
+      "question": "The service reports an unmatched task. Which error should the tool caller see?",
+      "explanation": "The handler translates that reason into the public task not found error.",
+      "principle": "A boundary can translate internal errors into a stable public contract.",
+      "receipts": [
+        { "repository": "t3code", "file": "apps/server/src/mcp/toolkits/orchestrator/handlers.ts", "line": 82 },
+        { "repository": "t3code", "file": "apps/server/src/mcp/toolkits/orchestrator/handlers.ts", "line": 83 }
+      ]
+    },
+    {
+      "question": "The handler test passes. Did it demonstrate that the real service rejects an unknown task?",
+      "explanation": "The test supplies the failure through a mock. It checks the translation.",
+      "principle": "Identify where a test replaces a dependency before relying on its result.",
+      "receipts": [
+        { "repository": "t3code", "file": "apps/server/src/mcp/toolkits/core.test.ts", "line": 913 },
+        { "repository": "t3code", "file": "apps/server/src/mcp/toolkits/core.test.ts", "line": 922 },
+        { "repository": "t3code", "file": "apps/server/src/mcp/toolkits/core.test.ts", "line": 906 }
+      ]
+    },
+    {
+      "question": "A wait request contains two task IDs. Only one matches. Does the real service reject the whole request?",
+      "explanation": "No. One match is enough. The service reports the missing ID separately.",
+      "principle": "Test partial success as well as complete success and failure.",
+      "receipts": [
+        { "repository": "t3code", "file": "apps/server/src/orchestration-v2/ThreadManagementService.ts", "line": 1879 },
+        { "repository": "t3code", "file": "apps/server/src/orchestration-v2/ThreadManagementService.ts", "line": 1886 }
+      ]
+    }
+  ],
+  "challenge": "Now clear a wait for an unknown task. Which test could distinguish that from starting a wait?"
+}

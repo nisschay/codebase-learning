@@ -46,6 +46,13 @@ export class Repo {
     return this._cache.get(key);
   }
 
+  // Compare trees without following renames, so a moved receipt also needs review.
+  changedFilesSince(commit) {
+    if (!/^[a-f0-9]{40}$/.test(commit)) return null;
+    const diff = this.gitOk('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', '-z', commit, this.commit, '--');
+    return diff === null ? null : new Set(diff.split('\0').filter(Boolean));
+  }
+
   // Every path in the commit, in git's order.
   files() {
     return this.memo('files', () => this.git('ls-tree', '-r', '-z', '--name-only', this.commit).split('\0').filter(Boolean));
@@ -185,6 +192,11 @@ export class Repo {
   }
 }
 
+// Keep copyable commands pointed at the same checkout, including paths with spaces or quotes.
+export function repoOption(repo) {
+  return repo.root === process.cwd() ? '' : " --repo '" + repo.root.replaceAll("'", "'\\''") + "'";
+}
+
 // --repo (default: the current folder) and --ref (default HEAD) to one commit.
 export function openRepo(dir = '.', ref = 'HEAD') {
   const abs = expandHome(dir);
@@ -248,4 +260,3 @@ export function locate(text, anchor) {
   if (found.length === 1) return { status: 'moved', start: found[0], end: found[0] + n - 1 };
   return { status: 'changed' };
 }
-

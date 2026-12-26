@@ -20,6 +20,17 @@ test('review captures the selected change without moving the branch or index', t
   assert.equal(staged.code, 0, staged.err);
   assert.match(staged.out, /\+echo 5/);
   assert.doesNotMatch(staged.out, /\+echo 7/);
+  const predict = run('review', '--predict');
+  assert.equal(predict.code, 0, predict.err);
+  assert.match(predict.out, /call.sh/);
+  assert.doesNotMatch(predict.out, /echo 7|echo 3/);
+  const captured = /Reviewed commit: ([a-f0-9]+)/.exec(predict.out)[1];
+  const base = /Base commit: ([a-f0-9]+)/.exec(predict.out)[1];
+  const outside = cli(['review', '--predict', '--repo', r.dir], { home, cwd: home });
+  assert.equal(outside.code, 0, outside.err);
+  assert.ok(outside.out.includes("--repo '" + r.dir + "'"));
+  const reveal = run('review', '--ref', captured, '--base', base);
+  assert.match(reveal.out, /\+echo 7/);
   const working = run('review');
   assert.match(working.out, /\+echo 7/);
   const commit = /Reviewed commit: ([a-f0-9]+)/.exec(working.out)[1];
@@ -48,10 +59,10 @@ test('shared lessons work offline on mobile, hide answers and omit private state
   t.after(r.cleanup);
   const home = path.dirname(r.dir), planFile = path.join(home, 'lesson.json'), out = path.join(home, 'share.html');
   const title = 'Predict </script><script>document.title="bad"</script>';
-  const plan = { title, repositories: [{ name: 'app', path: r.dir, commit: r.shas[0] }],
+  const plan = { title, challenge: 'Find a different caller.', repositories: [{ name: 'app', path: r.dir, commit: r.shas[0] }],
     steps: [
       { question: 'What happens?', explanation: 'First answer', privateField: 'REMOVE_ME', receipts: [{ repository: 'app', file: 'call.sh', line: 1 }] },
-      { question: 'What if it fails?', explanation: 'Second answer', receipts: [{ repository: 'app', file: 'call.sh', line: 1 }] },
+      { question: 'What if it fails?', explanation: 'Second answer', principle: 'A stop policy controls the next call.', receipts: [{ repository: 'app', file: 'call.sh', line: 1 }] },
     ] };
   fs.writeFileSync(planFile, JSON.stringify(plan));
   const run = (...args) => cli(['walkthrough', ...args], { home, cwd: r.dir });
@@ -76,10 +87,18 @@ test('shared lessons work offline on mobile, hide answers and omit private state
   await page.locator('#prediction').fill('It succeeds.');
   await page.locator('#reveal').click();
   assert.equal(await page.locator('#explanation').innerText(), 'First answer');
+  await page.locator('summary').click();
+  assert.match(await page.locator('#receipts').innerText(), /call.sh:1/);
+  assert.ok((await page.locator('#receipts').innerText()).includes(r.shas[0]));
   await page.locator('#next').click();
   assert.equal(await page.locator('#question').innerText(), 'What if it fails?');
   assert.equal(await page.locator('#answer').isVisible(), false);
+  assert.doesNotMatch(await page.locator('body').innerText(), /stop policy|different caller/);
+  await page.locator('#reveal').click();
+  assert.match(await page.locator('body').innerText(), /stop policy[\s\S]*different caller/);
+  assert.equal(await page.locator('#receipts').isVisible(), false);
   await page.locator('#back').click();
+  assert.doesNotMatch(await page.locator('body').innerText(), /stop policy|different caller/);
   assert.equal(await page.locator('#prediction').inputValue(), 'It succeeds.');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 375), true);
   await page.screenshot({ path: '/tmp/learn-code-shared-lesson.png', fullPage: true });

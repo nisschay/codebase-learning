@@ -33,7 +33,7 @@ For a launch reel, an animated concept or anything else, write a spec and render
 4. Look at every still in `stills/` and at a few moments mid-scene. Fix anything off-frame, crowded or hard to read, and render again.
 5. Link `video.mp4` and say what each number on screen rests on.
 
-Pass the spec as a file, or as `-` with the JSON on standard input.
+Pass a file or use `-` for standard input. In a read-only session use `learn-code-media motion --json '<one line of JSON>' --check-only` for a short public spec. Avoid apostrophes inside that shell argument. Command arguments can be logged. Keep private material in files or stdin.
 
     learn-code-media motion launch.json --repo . --check-only
     learn-code-media motion launch.json --repo . --music ~/bed.mp3
@@ -48,3 +48,7 @@ First verify the PR URL and the exact reviewed head commit. Export a lesson with
     learn-code artifact --pr <URL> --file report.md --commit <full-SHA> --attach explainer.mp4
 
 The command prepares an upload. Inspect it and the document before publishing. Add --publish only when publication is requested. Reuse a stable --name to update your own artifact. Always use the commit that was actually checked, even if the PR changed since generation. If the preview is unavailable, provide the local HTML or video and report the publishing error. Do not claim it was uploaded.
+
+## From a saved lesson
+
+For a video from a lesson, export the plan as JSON and run `learn-code walkthrough changes <id>`. Keep the chosen revision explicit. Select one decision. Use its question as the opener, pause for prediction, show its pinned code and explain the principle, then leave the final challenge unanswered. For a short plain-language step use `learn-code-media motion lesson.json --lesson-step 1 --repo . --check-only`, then repeat without --check-only. This shows the first contiguous group of cited lines. For longer text or multiple cards, author the motion spec and check its layout. For multiple repositories verify each separately and label any missing runtime evidence. Never include learner answers or personal notes.

@@ -32,5 +32,5 @@ Start: learn-code practice start ${id} --repo <clone>`);
 ${entry.symptom}
 `);
   await drillCommand(['replay', entry.command, '--repo', repo.root, '--fix', entry.fix,
-    ...entry.tests.flatMap(f => ['--test-file', f])]);
+    ...entry.tests.flatMap(f => ['--test-file', f])], entry);
 }
