@@ -3,3 +3,14 @@ node_modules/
 *.part.*
 .DS_Store
 *.tgz
+
+# Local environments and personal learning history
+.env
+.env.*
+.learn-code/progress/
+.learn-code/drills/
+.learn-code/walkthroughs/
+.learn-code/feedback.jsonl
+.learn-code/runs/
+.learn-code/evals/
+.learn-code/cache/

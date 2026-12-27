@@ -12,6 +12,10 @@ Read [docs/architecture.md](docs/architecture.md) before changing the pipeline o
 - When you change a tool, run it on a large real repository, read-only, and read the output as a learner would. A test keeps every `learn-code <command>` the skill names real.
 - A change to the skill or a tool runs `npm run eval`: every case, on tenacity (Python) and t3code (TypeScript); see evals/README.md for setting them up. It calls `claude -p` and costs money; `--only <id>` for one case while iterating.
 
+## Public pull requests
+
+Use this public repository for development. Before pushing, review every outgoing commit, including deleted files, for private code, organization details, paths, credentials and personal learning data. Use public or synthetic examples only. Run `npm run check` before pushing and inspect the final PR diff, description and attachments before sharing. The [public data checks](test/public-data.test.mjs) cover known sources and files. They cannot determine whether arbitrary prose or code is safe to publish.
+
 ## Getting better from use (the maintainer loop)
 
 learn-code improves from its misses, not from guesses about them. The skill tells every agent that teaches with it to record a wrong or missing result with `learn-code feedback add`; entries land in `~/.learn-code/feedback.jsonl` on that machine (people can send theirs over).
