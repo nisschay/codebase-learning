@@ -8,10 +8,10 @@ After publication, the command below downloads the core and installs the skill f
 npm install --global learn-code@0.1.0 && learn-code install
 ```
 
-Open a new agent session. The command installs the tools in your terminal and the skill in both agents. To update the tools later, run the following command.
+Open a new agent session. The command installs the tools in your terminal and the skill in both agents. To update the CLI and refresh the skill copies after publication, run both commands and open a new session. Repeat the original install flags for a repository or global installation.
 
 ```sh
-npm install --global learn-code@0.1.0
+npm install --global learn-code@latest && learn-code install
 ```
 
 For videos, also install learn-code-media@0.1.0 and run the browser setup described in the project README.
