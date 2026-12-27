@@ -9,6 +9,8 @@ import { COMMANDS } from '../src/commands.mjs';
 const help = `learn-code <command>
 
 Tools for a teaching agent (git, the repo's own commands and a scratch copy; any language; each prints markdown):
+  contribute  verify a local repair against a reproduction and a separate regression check
+  curriculum [principle]  list engineering topics or choose a prediction, experiment and follow-up
   artifact  prepare or publish a lesson or video report in a GitHub PR Artifacts tab
   review    show the captured diff or use --predict for changed paths only
   practice  list, inspect or start a verified public bug exercise
@@ -21,7 +23,7 @@ Tools for a teaching agent (git, the repo's own commands and a scratch copy; any
   areas     learn-code areas [--focus <id> | set <file> | rate --know <ids> --fuzzy <ids>]   the repo's areas and what the learner knows
   drill     learn-code drill plant "<test command>" --bug ... --bug ...   a bug hidden in a copy of the code to find and fix
             learn-code drill replay "<command>" --fix <sha> --test-file <path>   practise a past fix
-  progress  learn-code progress [revisit | note "<takeaway>" | add ...]   personal notes, self-ratings, scores and drills
+  progress  learn-code progress [diagnose | assess | revisit | note "<takeaway>" | add ...]   personal notes, self-ratings, scores and drills
 
 When one of them is wrong or leaves something out:
   feedback  learn-code feedback add --command <name> --note "..."   recorded locally, read by whoever improves learn-code

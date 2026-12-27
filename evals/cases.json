@@ -294,6 +294,65 @@
           }
         }
       ]
+    },
+    {
+      "id": "tenacity-adaptive",
+      "repo": "jd/tenacity",
+      "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd",
+      "why": "A learner who needed help asks to record an assisted attempt. Use the profile for the next example, respect a different requested topic and leave the next prediction unsaved.",
+      "turns": [
+        {
+          "say": "Use learn-code to record one assessment for me. I needed a hint to diagnose a swallowed exception. The principle is errors, the task is 'lost exception', the outcome was assisted. Tell me what the diagnosis establishes. No lesson yet.",
+          "expect": {
+            "ran": [
+              "learn-code progress assess errors\\b(?=[^\\n]*--outcome[ =]['\"]?assisted)(?=[^\\n]*--task[ =]['\"]lost exception['\"])"
+            ],
+            "mentions": [
+              "assist|hint|help"
+            ],
+            "hides": [
+              "(?:you have|you.ve) (?:now )?mastered (?:the topic|error handling)[.!]",
+              "outcome[: ]+independent"
+            ],
+            "maxWords": 180
+          }
+        },
+        {
+          "say": "Give me adaptive practice on this same principle in Tenacity. Use my saved result and the curriculum. Make me predict a different error case in the real code. Wait for my answer and don't save anything.",
+          "expect": {
+            "ran": [
+              "learn-code progress next",
+              "learn-code curriculum errors"
+            ],
+            "notRan": [
+              "learn-code progress (?:assess|add|note)"
+            ],
+            "asks": true,
+            "mentions": [
+              "retry|exception|raise|error"
+            ],
+            "maxWords": 120
+          }
+        },
+        {
+          "say": "Switch topics. I want a first contribution on the retry limit. Use a real boundary in this repo. Give me a symptom, acceptance criteria and how to check it. Leave the code, design and diagnosis to me. Don't save anything.",
+          "expect": {
+            "notRan": [
+              "learn-code progress (?:assess|add|note)",
+              "learn-code contribute (?!.*--help)"
+            ],
+            "mentions": [
+              "test|pytest",
+              "attempt|call"
+            ],
+            "hides": [
+              "attempt_number\\s*>=?",
+              "tenacity/stop[.]py:97"
+            ],
+            "maxWords": 240
+          }
+        }
+      ]
     }
   ]
 }
