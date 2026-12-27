@@ -30,7 +30,7 @@ export function lineHistory(repo, file, start, end) {
     const [head, diff] = rec.split('\x1d');
     const [sha, author, date, subject, body] = head.split('\x1f');
     const paths = new Set([...diff.matchAll(/^(?:---|\+\+\+) [ab]\/(.+)$/gm)].map((m) => m[1]));
-    return { sha, author: repo.person(author), date, subject, body: body.trim(), diff: diff.trim(), paths: [...paths], created: /^--- \/dev\/null$/m.test(diff) };
+    return { sha, author: repo.person(author), date, subject, body: body.trim(), diff: diff.trim(), paths: [...paths], created: !repo.shallowWarning && /^--- \/dev\/null$/m.test(diff) };
   });
 }
 
@@ -247,19 +247,8 @@ function whyReport(repo, file, start, end, { useGh = true, names = [] } = {}) {
   out.push('## Who knows it', '', `- Wrote these lines: ${fmt(wrote) || 'nobody found'}`, `- Changed ${file} in the two years before this commit: ${fmt(recent) || 'nobody'}`,
     `- Reviewed the PRs above: ${gh ? ([...reviewed].map(([n, p]) => `${n} (${p.join(', ')})`).join(', ') || 'no person left a review') : 'unknown without GitHub'}`, '');
 
-  // ---------- verdict ----------
-  const reasons = [];
-  const bodies = commits.filter((c) => cleanBody(c.body).length >= 30).length;
-  const described = prDetails.filter((d) => cleanPrBody(d.body).length >= 40).length;
-  const reviewNotes = prDetails.reduce((n, d) => n + d.onFile.filter((c) => !isBot(c.user)).length + (d.comments || []).filter((c) => !isBot(c.author?.login)).length, 0);
-  if (bodies) reasons.push(`${plural(bodies, 'commit message')} with a body`);
-  if (described) reasons.push(`${plural(described, 'PR description')}`);
-  if (reviewNotes) reasons.push(`${plural(reviewNotes, 'review comment')} by people`);
-  if (issues.length) reasons.push(`${plural(issues.length, 'linked issue')}`);
-  out.push('## What the history explains', '');
-  if (commits.length === 1 && commits[0].created) out.push(`- These lines have not changed since ${file} was created in ${commits[0].sha.slice(0, 10)} ("${short(commits[0].subject, 80)}").`);
-  if (reasons.length) out.push(`- Written explanations exist: ${reasons.join(', ')}. Read them above; they are the only receipts for "why".`);
-  else out.push('- **History explains nothing here.** No commit body, PR description, human review comment or linked issue says why these lines exist. Any reason is a guess (appears, not is) until a run without them shows what they guard.');
+  out.push('## Limits of the evidence', '', 'Check subjects, messages, reviews and docs for an explicit reason. Label inferred intent as a hypothesis.');
+  if (repo.shallowWarning) out.push(repo.shallowWarning);
   if (!gh) out.push(`- GitHub was not checked (${repo.ghWhy}), so PR descriptions and reviews may say more.`);
   out.push(`- Whether a test depends on these lines is only known by running without them: \`learn-code trace "<the test command>" --edit '${file}:${start}${end > start ? '-' + end : ''}=' --baseline\`.`);
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';

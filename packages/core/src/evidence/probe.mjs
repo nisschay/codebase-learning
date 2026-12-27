@@ -109,7 +109,7 @@ function junitReports(dir, before) {
     for (const m of xml.matchAll(/<testcase\b([^>]*?)(\/>|>([\s\S]*?)<\/testcase>)/g)) {
       const attr = (k) => (new RegExp(`\\b${k}="([^"]*)"`).exec(m[1]) || [])[1] || '';
       const body = m[3] || '';
-      cases.push({ suite: unxml(attr('classname')), name: unxml(attr('name')), failed: /<(failure|error)\b/.test(body), out: textOf(body, 'system-out') + textOf(body, 'system-err') });
+      cases.push({ suite: unxml(attr('classname')), name: unxml(attr('name')), skipped: /<skipped\b/.test(body), failed: /<(failure|error)\b/.test(body), out: textOf(body, 'system-out') + textOf(body, 'system-err') });
     }
     // Output printed outside any one test (Gradle puts it all at the suite level).
     for (const tag of ['system-out', 'system-err']) {
@@ -156,7 +156,8 @@ function probeHits(output, reports = []) {
 
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, 'g');
 const stripAnsi = (s) => s.replace(ANSI, '');
-const failedTests = (reports) => [...new Set(reports.filter((c) => c.failed).map((c) => `${c.suite ? c.suite + ' > ' : ''}${c.name}`))];
+const testName = c => c.suite ? c.suite + ' > ' + c.name : c.name;
+const failedTests = reports => [...new Set(reports.filter(c => c.failed).map(testName))];
 
 export async function runOnce(cmd, wt, cwd, timeoutSec, root) {
   const before = xmlFiles(wt);
@@ -168,18 +169,17 @@ export async function runOnce(cmd, wt, cwd, timeoutSec, root) {
 }
 
 // Runs `cmd` (a shell string) in a scratch worktree with the ops applied. With baseline, runs it first without them,
-// in the same worktree, so the two runs differ only by the ops.
+// in a separate worktree so build artifacts cannot mask same-size edits.
 export async function probeRun(repo, { cmd, cwd = '', probes = [], edits = [], baseline = false, timeoutSec = 300 }) {
   const ops = probes.length || edits.length ? parseOps(repo, probes, edits) : [];
   const changed = applyOps(ops);
   const dirty = [...changed.keys()].filter((f) => repo.ref === 'HEAD' && run('git', ['-C', repo.root, 'diff', '--quiet', 'HEAD', '--', f]).code !== 0);
-  const { before, result } = await withScratch(repo, async (wt) => {
-    const before = baseline ? await runOnce(cmd, wt, cwd, timeoutSec, repo.root) : null;
+  const before = baseline ? await withScratch(repo, wt => runOnce(cmd, wt, cwd, timeoutSec, repo.root)) : null;
+  const result = await withScratch(repo, async (wt) => {
     for (const [f, text] of changed) fs.writeFileSync(path.join(wt, f), text);
     // The committed run shows how long the command takes, so a change that loops forever is stopped soon after.
     const limit = before && !before.timedOut ? Math.min(timeoutSec, Math.max(30, Math.ceil(before.seconds * 5))) : timeoutSec;
-    const result = await runOnce(cmd, wt, cwd, limit, repo.root);
-    return { before, result };
+    return runOnce(cmd, wt, cwd, limit, repo.root);
   });
   if (before) result.failLines = failLines(before, result);
   return { repo, cmd, cwd, ops, before, result, hits: probeHits(result.output, result.reports), dirty };
@@ -198,9 +198,10 @@ const exitOf = (r) => (r.timedOut ? `stopped after the time limit (${r.seconds}s
 const tail = (r, n = 30) => code(clipLines(r.output.trimEnd().split('\n').slice(-n).join('\n') || '(no output)', n), '');
 
 export function renderProbe({ repo, cmd, cwd, ops, before, result, hits, dirty }, { showN = 8 } = {}) {
-  if (!ops.length) return [`# Trace: \`${cmd}\``, '', `Ran ${repo.ref} (${repo.short}) in a scratch worktree. ${exitOf(result)}.`, '', tail(result), ''].join('\n');
+  if (!ops.length) return [`# Trace: \`${cmd}\``, '', `Ran ${repo.ref} (${repo.short}) in a scratch worktree. ${exitOf(result)}.`,
+    ...(result.failed.length ? ['Failing tests in reports:', ...result.failed.slice(0, 15).map(name => '- ' + name)] : []), '', tail(result), ''].join('\n');
   const out = [`# Trace: \`${cmd}\`${cwd ? ` in \`${cwd}\`` : ''}`, '',
-    `Ran in a scratch worktree of ${repo.commit.slice(0, 10)} (\`${repo.ref}\`)${before ? ', first unchanged and then' : ''} with the lines below added or replaced, then removed the worktree. The probes and edits were written for this run; what they printed is what the real code held when it ran.`];
+    `Ran ${repo.commit.slice(0, 10)} (\`${repo.ref}\`) ${before ? 'unchanged and then with these edits in separate scratch worktrees' : 'with these edits in a scratch worktree'}. Removed the scratch copies after the run.`];
   if (dirty.length) out.push('', `Note: ${dirty.join(', ')} ${dirty.length === 1 ? 'has' : 'have'} uncommitted changes; this ran the committed version, and line numbers are the committed file's.`);
   out.push('', '## What changed in the scratch copy', '');
   for (const o of ops) {
@@ -232,18 +233,21 @@ export function renderProbe({ repo, cmd, cwd, ops, before, result, hits, dirty }
   if ([before, result].some((r) => r && r.code === 127)) out.push('**The shell could not find the command (exit code 127).** Nothing ran. Use the command the repository runs its tests with: read its build files, package scripts or CI. The checkout\'s installed tools (`node_modules/.bin`, a virtualenv) are on PATH here even when your own shell cannot see them.', '');
   if (before) {
     const newly = result.failed.filter((t) => !before.failed.includes(t));
-    const fixed = before.failed.filter((t) => !result.failed.includes(t));
+    const passed = new Set(result.reports.filter(c => c.name && !c.failed && !c.skipped).map(testName));
+    const fixed = before.failed.filter(t => passed.has(t) && !result.failed.includes(t));
     out.push(`- ${repo.snapshot || 'As committed'}: ${exitOf(before)}${before.reports.some((c) => c.name) ? `; ${plural(before.failed.length, 'test')} failed` : ''}.`,
       `- With the changes: ${exitOf(result)}${result.reports.some((c) => c.name) ? `; ${plural(result.failed.length, 'test')} failed` : ''}.`, '');
-    const beforeBad = before.timedOut || before.code !== 0;
+    const beforeBad = before.timedOut || before.code !== 0 || before.failed.length > 0;
     if (beforeBad && !newly.length) {
       out.push('**Inconclusive**: the command already fails (or times out) before the edits, so this run cannot show what the changes break. Fix the command first (the end of the original output is below), or pick one that passes.', '', tail(before), '');
     } else if (result.timedOut) {
-      out.push(`**The changes make the command hang.** Before the edits it finished in ${before.seconds}s; with the changes it was still running at ${result.seconds}s and was stopped. The lines are what ends a loop or a wait: that is the finding, and the end of the output shows where it got stuck.`, '', tail(result), '');
-    } else if (!result.timedOut && result.code === 0) {
-      out.push('**Nothing failed with the changes.** If the change removed or broke behaviour, no test this command runs depends on it: the behaviour is unpinned. Write the test that would show it before trusting that the lines can go.', '');
+      out.push(`**The edited run timed out.** It exceeded the limit after ${result.seconds}s. Check for a slow build or a loop.`, '', tail(result), '');
+    } else if (result.code === 0 && !newly.length) {
+      out.push('**This command did not detect a failure.** Confirm the edited path ran with a visible probe. Linked tools or editable installs may load the original checkout. A passing command alone cannot establish coverage.', '');
+    } else if (result.code === 0) {
+      out.push('**The shell exited successfully but reports show new failures.**', ...newly.slice(0, 15).map(t => '- ' + t), '');
     } else {
-      out.push(`**The changes make the command fail.**${beforeBad ? ' (It already failed. The tests below fail only with the changes.)' : ''}${newly.length ? ' Tests that fail only with the changes:' : ' Read the end of the output to see what failed and why (a build error means the code needs these lines to compile at all):'}`, '');
+      out.push(`${beforeBad ? '**Both runs failed.**' : '**The changes make the command fail.**'}${newly.length ? ' Tests that fail only with the changes:' : ' Read the end of the output to see what failed and why (a build error means the code needs these lines to compile at all):'}`, '');
       if (newly.length) out.push(...newly.slice(0, 15).map((t) => `- ${t}`), newly.length > 15 ? `- and ${newly.length - 15} more` : '', '');
       else if (result.failLines.length) out.push('', 'Lines only the run with the changes printed that mention a failure (the failing tests are usually named here):', '', code(result.failLines.join('\n'), ''), '', 'End of the output:');
       out.push(tail(result), '');
@@ -256,7 +260,7 @@ export function renderProbe({ repo, cmd, cwd, ops, before, result, hits, dirty }
     if (result.code === 0 && !result.timedOut && silent) out.push('End of the output:', '', tail(result, 15), '');
     if (result.code !== 0 || result.timedOut) {
       out.push('End of the output:', '', tail(result), '');
-      if (result.code !== 127 && !ops.some((o) => o.kind === 'edit')) out.push('The probes only print, so unless the output above is an error in a probe, the command fails the same way without them: run it with `--baseline` before teaching from the failure.', '');
+      if (result.code !== 127 && !ops.some((o) => o.kind === 'edit')) out.push('Run with `--baseline` to check whether the command also fails without these probes.', '');
     }
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';

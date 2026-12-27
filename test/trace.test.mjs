@@ -54,7 +54,7 @@ test('--edit with --baseline is the fence: what fails only without the lines, an
   assert.match(guard.out, /\*\*The changes make the command fail\.\*\*[\s\S]*FAIL refuses zero/);
   // Removing the echo of "refused" breaks nothing the test checks: unpinned.
   const echo = cli(['trace', 'sh test/run.sh', '--edit', 'lib/charge.sh:5=:', '--baseline'], { cwd: r.dir });
-  assert.match(echo.out, /\*\*Nothing failed with the changes\.\*\*/);
+  assert.match(echo.out, /did not detect/);
   // A command that already fails as committed proves nothing.
   const broken = cli(['trace', 'sh test/missing.sh', '--edit', 'lib/charge.sh:4-7=', '--baseline'], { cwd: r.dir });
   assert.match(broken.out, /\*\*Inconclusive\*\*: the command already fails/);
@@ -148,5 +148,30 @@ test('the checkout\'s virtualenv is linked into the scratch copy, so `.venv/bin/
   assert.match(out, /printed 2 times/);
   assert.match(out, /Exit code 0/);
   assert.ok(fs.existsSync(path.join(r.dir, '.venv', 'bin', 'runtests')), 'the checkout\'s own virtualenv is untouched');
+  assert.equal(worktrees(r.dir), 1);
+});
+
+test('workspace imports and build caches see the edited copy', t => {
+  const r = fixtureRepo([{ files: { ...SH, 'package.json': '{}', 'lib/package.json': '{}' } }]);
+  t.after(r.cleanup);
+  const scope = path.join(r.dir, 'node_modules', '@shop');
+  fs.mkdirSync(scope, { recursive: true });
+  fs.symlinkSync('../../lib', path.join(scope, 'charge'));
+  const command = 'test -f cache || cp node_modules/@shop/charge/charge.sh cache; . ./cache; charge 0 10 && exit 1; exit 0';
+  const result = cli(['trace', command, '--edit', 'lib/charge.sh:4-7=', '--baseline'], { cwd: r.dir });
+  assert.match(result.out, /changes make the command fail/);
+  assert.equal(worktrees(r.dir), 1);
+});
+
+test('a zero shell status cannot hide a failing report or a long output tail', t => {
+  const r = fixtureRepo([{ files: { ...SH, 'test/report.sh': REPORT } }]);
+  t.after(r.cleanup);
+  const plain = cli(['trace', 'sh test/report.sh | tail', '--working'], { cwd: r.dir });
+  assert.match(plain.out, /ChargeTest > refuses zero/);
+  const result = cli(['trace', 'grep -q refused lib/charge.sh || sh test/report.sh | tail', '--edit', 'lib/charge.sh:5=:', '--baseline'], { cwd: r.dir });
+  assert.match(result.out, /ChargeTest > refuses zero/);
+  assert.doesNotMatch(result.out, /Nothing failed|unpinned/);
+  const long = cli(['trace', 'yes abc | head -n 1100000; echo END_MARKER; exit 1', '--working'], { cwd: r.dir });
+  assert.match(long.out, /END_MARKER/);
   assert.equal(worktrees(r.dir), 1);
 });

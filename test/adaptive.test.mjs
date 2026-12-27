@@ -78,7 +78,7 @@ test('a contribution reproduces a specific failure then passes that check and a 
     '--failure', 'FAIL old output', '--regression', 'sh guard.sh'];
   r.commit({ files: { 'guard.sh': 'test -s run.sh && ! grep -q broken run.sh\n' } });
   const write = (file, text) => fs.writeFileSync(path.join(r.dir, file), text + '\n');
-  write('check.sh', 'test "$(sh run.sh)" = new || { echo "FAIL old output"; exit 1; }');
+  write('check.sh', 'test "$(sh run.sh)" = new || { echo "FAIL old output"; exit 2; }');
   write('run.sh', 'echo new');
   const before = r.git('status', '--porcelain');
   const result = r.ok(...verify);
@@ -87,11 +87,17 @@ test('a contribution reproduces a specific failure then passes that check and a 
   assert.equal(r.git('status', '--porcelain'), before);
   assert.equal(r.call(...verify.map(x => x === 'FAIL old output' ? 'different error' : x)).code, 1);
   assert.equal(r.call(...verify.map(x => x === 'sh guard.sh' ? 'sh check.sh' : x)).code, 2);
+  const hiddenFailure = `echo '<testsuite><testcase name="regression"><failure/></testcase></testsuite>' > report.xml`;
+  const hidden = r.call(...verify.map(x => x === 'sh guard.sh' ? hiddenFailure : x));
+  assert.equal(hidden.code, 1);
+  assert.match(hidden.out, /Regression on HEAD failed/);
   write('run.sh', 'echo new # broken');
   const regression = r.call(...verify);
   assert.equal(regression.code, 1);
   assert.match(regression.out, /regression.*failed/i);
   write('run.sh', 'echo wrong');
+  assert.equal(r.call(...verify).code, 1);
+  write('check.sh', 'echo "FAIL old output"; exit 127');
   assert.equal(r.call(...verify).code, 1);
   write('check.sh', 'exit 0');
   assert.equal(r.call(...verify).code, 1);
@@ -120,4 +126,16 @@ test('review dates follow real calendar days, favor overdue practice and resist 
   }
   r.record('errors', 'recovery', 'independent');
   assert.match(r.progress('revisit'), /errors.*scheduled/);
+});
+
+test('early success preserves a short review and due recall precedes contribution', t => {
+  const r = project(t);
+  r.record('state', 'restart', 'missed', '--date', '2024-02-20');
+  r.record('state', 'refresh', 'independent', '--date', '2024-02-20');
+  assert.match(r.progress('revisit'), /state.*due 2024-02-21/);
+  r.record('state', 'reset', 'independent', '--date', '2024-02-21');
+  assert.match(r.progress('next'), /memory/);
+  assert.doesNotMatch(r.progress('next'), /contribution/);
+  r.record('state', 'cache', 'independent');
+  assert.match(r.progress('next'), /nothing is due/i);
 });

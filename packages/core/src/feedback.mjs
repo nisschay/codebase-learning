@@ -40,14 +40,14 @@ function readFeedback(home = HOME) {
 
 const append = (home, e) => { fs.mkdirSync(home, { recursive: true }); fs.appendFileSync(feedbackFile(home), JSON.stringify(e) + '\n'); };
 
-// The repo is identified by its remote and commit, never by anything about the person.
+// Omit local paths and credentials. Review free text and project names before sharing.
 function repoInfo(dir) {
   const git = (...a) => run('git', ['-C', dir, ...a]);
   const top = git('rev-parse', '--show-toplevel');
-  if (top.code !== 0) return { repo: path.resolve(dir) };
+  if (top.code !== 0) return { repo: path.basename(path.resolve(dir)) };
   const root = top.out.trim();
   const remote = git('remote', 'get-url', 'origin').out.trim().replace(/^https?:\/\/[^@/]*@/, 'https://');
-  return { repo: root, remote: remote || null, commit: git('rev-parse', 'HEAD').out.trim() || null, branch: git('rev-parse', '--abbrev-ref', 'HEAD').out.trim() || null };
+  return { repo: path.basename(root), remote: /^(?:https?:\/\/|git@)/.test(remote) ? remote.split(/[?#]/)[0] : null, commit: git('rev-parse', 'HEAD').out.trim() || null, branch: git('rev-parse', '--abbrev-ref', 'HEAD').out.trim() || null };
 }
 
 function addFeedback({ command, note, expected, args, repo = '.' }, { home = HOME, now = new Date() } = {}) {

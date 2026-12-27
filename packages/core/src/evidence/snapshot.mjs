@@ -21,6 +21,9 @@ export function snapshot(repo, working, include = []) {
     git('read-tree', repo.git('write-tree'));
     if (working) {
       git('add', '-u', '--', '.');
+      const omitted = git('ls-files', '--others', '--exclude-standard', '-z').split('\0').filter(f => f && !include.includes(f));
+      if (omitted.length) console.error('Untracked files omitted (use --include for each new file): ' +
+        omitted.slice(0, 10).map(f => JSON.stringify(f)).join(', ') + (omitted.length > 10 ? ' and more' : ''));
       for (const file of include) {
         if (!file || path.isAbsolute(file) || file.split('/').includes('..') ||
             !git('ls-files', '--others', '--exclude-standard', '-z', '--', file) ||

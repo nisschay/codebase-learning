@@ -49,7 +49,8 @@ test('revision uses personal Markdown and never changes the repository', t => {
   assert.equal(run('progress', 'note', 'Predict a timeout next.').code, 0);
   const result = run('progress', 'revisit');
   assert.equal(result.code, 0, result.err);
-  assert.match(result.out, /Predict a timeout next/);
+  assert.doesNotMatch(result.out, /Predict a timeout next/);
+  assert.match(run('progress', 'revisit', '--show-notes').out, /Predict a timeout next/);
   assert.match(result.out, /from memory/);
   assert.equal(r.git('status', '--porcelain'), '');
 });

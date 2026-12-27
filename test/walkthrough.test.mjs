@@ -24,6 +24,9 @@ test('a lesson crosses two repositories, waits for a prediction and resumes with
   assert.match(start.out, /What leaves/);
   assert.doesNotMatch(start.out, /Client answer|Server answer|Ownership|duplicate delivery/);
   const id = /Lesson ([a-f0-9]+)/.exec(start.out)[1];
+  assert.equal(run('show', '0000000000000000').code, 2);
+  assert.equal(run('export', id, '--out', planFile).code, 2);
+  assert.deepEqual(JSON.parse(fs.readFileSync(planFile)), plan);
   const next = run('next', id);
   assert.match(next.out, /Client answer/);
   assert.match(next.out, /Ownership moves/);

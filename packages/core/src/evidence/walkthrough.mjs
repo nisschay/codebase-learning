@@ -83,7 +83,9 @@ export function walkthroughCommand(argv) {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   } else {
     if (!['show', 'next', 'changes', 'export'].includes(action) || !/^[a-f0-9]{16}$/.test(id || '')) throw new UsageError('Use start with a lesson file or show, next, changes or export with a lesson ID.');
-    state = JSON.parse(fs.readFileSync(path.join(dir, id + '.json'), 'utf8'));
+    const file = path.join(dir, id + '.json');
+    if (!fs.existsSync(file)) throw new UsageError('Unknown lesson ID: ' + id);
+    state = JSON.parse(fs.readFileSync(file, 'utf8'));
     validate(state.plan);
   }
   const { plan } = state;
@@ -99,7 +101,8 @@ export function walkthroughCommand(argv) {
     };
     const output = rest[1].endsWith('.json') ? JSON.stringify(share, null, 2) + '\n' : fs.readFileSync(path.join(ROOT, 'integrations/lesson.html'), 'utf8')
       .replace('/*@LESSON@*/', () => JSON.stringify(share).replace(/</g, '\\u003c'));
-    fs.writeFileSync(path.resolve(rest[1]), output, { flag: 'wx' });
+    try { fs.writeFileSync(path.resolve(rest[1]), output, { flag: 'wx' }); }
+    catch (e) { throw new UsageError(e.code === 'EEXIST' ? 'Choose a new filename. Already exists: ' + rest[1] : e.message); }
     return console.log('Saved lesson in ' + path.resolve(rest[1]) + '. Inspect its text before sharing. Repository folder paths and personal progress are omitted.');
   }
   const out = [`# ${plan.title}`, `Lesson ${id}`, ''];

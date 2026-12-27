@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fixtureRepo, cli, worktrees } from './evidence-helpers.mjs';
@@ -14,7 +15,7 @@ const ADD = 'a=$1\nb=$2\necho $((a + b))\n';
 const TEST = 'out=$(sh add.sh 2 3)\nif [ "$out" = 5 ]; then echo "ok add"; else echo "FAIL add: expected 5, got $out"; exit 1; fi\n';
 
 test('drill plants the candidate the tests catch, judges guesses, and sees the fix', () => {
-  const r = fixtureRepo([{ files: { 'add.sh': ADD, 'test.sh': TEST } }]);
+  const r = fixtureRepo([{ files: { 'add.sh': ADD, 'test.sh': TEST, '.gitattributes': 'test.sh export-ignore\n' } }]);
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-home-'));
   try {
     // The first candidate changes nothing the test sees, so whichever order they are tried in, the second is planted.
@@ -22,13 +23,16 @@ test('drill plants the candidate the tests catch, judges guesses, and sees the f
     assert.equal(plant.code, 0, plant.err);
     assert.doesNotMatch(plant.out, /a - b/, 'the planted change is not shown');
     const id = plant.out.match(/\bd\d+\b/)[0];
-    const meta = JSON.parse(fs.readFileSync(fs.readdirSync(path.join(home, '.learn-code', 'drills'), { recursive: true }).map((f) => path.join(home, '.learn-code', 'drills', f)).find((f) => f.endsWith(`${id}.json`)), 'utf8'));
-    assert.match(fs.readFileSync(path.join(meta.copy, 'add.sh'), 'utf8'), /a - b/);
+    const copy = plant.out.match(/learner's copy: `([^`]+)`/)[1];
+    const file = path.join(copy, 'add.sh');
+    assert.ok(fs.existsSync(path.join(copy, 'test.sh')));
+    fs.writeFileSync(file, 'echo debugging >&2\n\n' + fs.readFileSync(file, 'utf8'));
 
     assert.doesNotMatch(cli(['drill', 'guess', id, '--at', 'test.sh:1'], { cwd: r.dir, home }).out, /\*\*Yes/);
-    assert.match(cli(['drill', 'guess', id, '--at', 'add.sh:3'], { cwd: r.dir, home }).out, /\*\*Yes: add\.sh:3/);
+    assert.match(cli(['drill', 'guess', id, '--at', 'add.sh:5'], { cwd: r.dir, home }).out, /\*\*Yes: add\.sh:5/);
     assert.match(cli(['drill', 'check', id], { cwd: r.dir, home }).out, /\*\*Not fixed yet/);
-    fs.writeFileSync(path.join(meta.copy, 'add.sh'), ADD);
+    fs.writeFileSync(file, ADD);
+    execFileSync('git', ['-C', copy, '-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qam', 'fix']);
     assert.match(cli(['drill', 'check', id], { cwd: r.dir, home }).out, /\*\*Selected checks passed:/);
     assert.match(cli(['drill', 'reveal', id, '--hints', '2'], { cwd: r.dir, home }).out, /a - b/);
     const revisit = cli(['progress', 'revisit'], { cwd: r.dir, home });
@@ -100,10 +104,14 @@ test('feedback takes every learn-code command, and progress a whole-number confi
   const r = fixtureRepo([{ files: { 'a.sh': 'echo a\n' } }]);
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-home-'));
   try {
+    r.git('remote', 'add', 'origin', 'https://example.org/team/project.git');
     for (const c of ['who', 'areas', 'drill', 'trace', 'skill']) {
       const res = cli(['feedback', 'add', '--command', c, '--note', 'a.sh:1: printed x, is y'], { cwd: r.dir, home });
       assert.equal(res.code, 0, `${c}: ${res.err}`);
     }
+    const saved = fs.readFileSync(path.join(home, '.learn-code', 'feedback.jsonl'), 'utf8');
+    assert.ok(!saved.includes(r.dir));
+    assert.match(saved, /example\.org\/team\/project/);
     assert.match(cli(['feedback', 'add', '--command', 'bank', '--note', 'n'], { cwd: r.dir, home }).err, /--command must be one of/);
     const check = cli(['progress', 'add', '--part', 'p', '--confidence', '4', '--score', '1/2'], { cwd: r.dir, home });
     assert.match(check.out, /4\/5.*1\/2/);

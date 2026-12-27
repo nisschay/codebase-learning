@@ -61,6 +61,25 @@ function onSignal(sig) {
   process.exit(sig === 'SIGINT' ? 130 : 143);
 }
 
+// Keep workspace dependencies in the copy. A link to the entire dependency tree would
+// resolve local packages back into the learner's checkout.
+function linkPackages(root, wt, from, to, scoped = false) {
+  fs.mkdirSync(to);
+  for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+    const src = path.join(from, entry.name), dest = path.join(to, entry.name);
+    if (!scoped && entry.isDirectory() && entry.name.startsWith('@')) {
+      linkPackages(root, wt, src, dest, true);
+      continue;
+    }
+    let target = src;
+    if (entry.isSymbolicLink() && fs.existsSync(src)) {
+      const rel = path.relative(root, fs.realpathSync(src));
+      if (rel !== '..' && !rel.startsWith('../') && !rel.split(path.sep).includes('node_modules')) target = path.join(wt, rel);
+    }
+    fs.symlinkSync(target, dest);
+  }
+}
+
 // What a checkout has that a fresh worktree of it lacks, since neither is committed: installed dependencies
 // (node_modules beside each package.json, and a virtualenv at the top, linked) and machine-local build settings (an
 // Android local.properties naming the SDK, copied). So a command the repo documents as `.venv/bin/pytest` runs too.
@@ -72,7 +91,7 @@ export function linkLocal(root, wt, files) {
   for (const f of files.filter((x) => /(^|\/)package\.json$/.test(x) && !x.includes('node_modules/'))) {
     const nm = path.join(path.dirname(f), 'node_modules');
     const from = path.join(root, nm), to = path.join(wt, nm);
-    if (fs.existsSync(from) && !fs.existsSync(to)) fs.symlinkSync(from, to);
+    if (fs.existsSync(from) && !fs.existsSync(to)) linkPackages(root, wt, from, to);
   }
   for (const f of ['local.properties']) {
     const from = path.join(root, f), to = path.join(wt, f);
@@ -121,7 +140,12 @@ export function runBounded(cmd, { cwd, env, root = null, timeoutSec = 300, maxOu
   return new Promise((resolve) => {
     let output = '', timedOut = false;
     const child = spawn(file, args, { cwd, env: cleanEnv(env, root), detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
-    const take = (b) => { if (output.length < maxOutput) output += b.toString(); };
+    let head = '';
+    const take = (b) => {
+      output += b.toString();
+      if (!head && output.length > maxOutput) head = output.slice(0, maxOutput / 2) + '\n[output truncated]\n';
+      if (head) output = output.slice(-maxOutput / 2);
+    };
     child.stdout.on('data', take);
     child.stderr.on('data', take);
     const kill = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ } };
@@ -133,7 +157,7 @@ export function runBounded(cmd, { cwd, env, root = null, timeoutSec = 300, maxOu
       clearTimeout(timer);
       kill(); // anything the command left running in its process group
       process.off('exit', cleanup);
-      resolve({ code, signal, timedOut, output, seconds: Math.round((Date.now() - started) / 100) / 10 });
+      resolve({ code, signal, timedOut, output: head + output, seconds: Math.round((Date.now() - started) / 100) / 10 });
     });
   });
 }

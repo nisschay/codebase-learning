@@ -44,7 +44,7 @@ try {
     ? 'videos and reading pages moved to learn-code-media; run learn-code-media --help'
     : `unknown command: ${first}`);
 } catch (e) {
-  if (e instanceof UsageError || e.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION' || e.code === 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL') {
+  if (e instanceof UsageError || e.code?.startsWith('ERR_PARSE_ARGS_')) {
     console.error(`learn-code: ${e.message}\nRun learn-code ${COMMANDS[first] ? first + ' ' : ''}--help for the options.`);
     process.exit(2);
   }

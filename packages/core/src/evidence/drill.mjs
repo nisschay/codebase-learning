@@ -1,5 +1,5 @@
 // `learn-code drill`: break-it practice. The agent writes two or three realistic bugs in the part being learned; this
-// tries them in random order in a scratch worktree and plants the first one that makes a test fail only with the bug,
+// tries them in random order in fresh copies and keeps the first one that causes a new test failure,
 // so neither the agent nor the learner knows which one it was. The learner then debugs a copy of the code with that
 // bug in it, their own way (reading, prints, the debugger, the tests), names the line, fixes it, and sees the answer.
 // The copy is a fresh git repository of the commit with the bug committed in, so `git diff` and the history give
@@ -12,7 +12,8 @@ import { HOME } from '../paths.mjs';
 import { Repo, openRepo, parseLocation, repoFolder, repoOption } from './repo.mjs';
 import { UsageError } from '../errors.mjs';
 import { parseOps, applyOps, runOnce, failLines } from './probe.mjs';
-import { withScratch, linkLocal, runBounded } from './scratch.mjs';
+import { checkoutFiles } from '../git.mjs';
+import { withScratch, linkLocal } from './scratch.mjs';
 import { loadProgress, saveProgress, today } from './progress.mjs';
 import { code, plural, clipLines, table } from './md.mjs';
 
@@ -50,9 +51,10 @@ const shuffle = (xs) => { const a = [...xs]; for (let i = a.length - 1; i > 0; i
 // Why a candidate was not planted, or null when it makes a test fail that passes without it.
 function verdict(before, result) {
   if (result.timedOut) return 'hung';
-  if (result.code === 0) return 'broke no test';
+  if (result.signal || result.code === 126 || result.code === 127) return 'command interrupted or unavailable';
+  if (result.code === 0 && !result.failed.length) return 'broke no test';
   const newly = result.failed.filter((t) => !before.failed.includes(t));
-  if (result.reports.some((c) => c.name) ? !newly.length : !result.failLines.length) return 'failed without naming a failing test (a build or syntax error?)';
+  if (result.reports.some((c) => c.name) ? !newly.length : !result.failLines.length) return 'no failing test identified';
   return null;
 }
 
@@ -62,8 +64,7 @@ function makeCopy(repo, d, prepare) {
   fs.mkdirSync(drillsDir(repo), { recursive: true });
   fs.mkdirSync(path.dirname(dir));
   try {
-    fs.mkdirSync(dir);
-    execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['-C', repo.root, 'archive', repo.commit], { maxBuffer: 1 << 30 }) });
+    checkoutFiles(repo.root, repo.commit, dir);
     prepare(dir);
     const g = (...a) => execFileSync('git', ['-C', dir, ...a], { stdio: 'ignore' });
     g('init', '-q');
@@ -92,7 +93,7 @@ async function replay(repo, cmd, { tests, cwd, level, timeoutSec, exercise }) {
     }
   }
   const before = await withScratch(repo, wt => runOnce(cmd, wt, cwd, timeoutSec, repo.root));
-  if (before.code !== 0 || before.timedOut) throw new UsageError('The fixed version must pass first.\n' + clipLines(before.output, 12));
+  if (before.code !== 0 || before.failed.length || before.timedOut) throw new UsageError('The fixed version must pass first.\n' + clipLines(before.output, 12));
   const d = { id: nextId(repo), created: today(), root: repo.root, commit: parent, fix: repo.commit, exercise: exercise?.id, followUp: exercise?.followUp, tests, cmd, cwd, timeoutSec, level, status: 'open', guesses: [], checks: [] };
   const patch = execFileSync('git', ['-C', repo.root, 'diff', '--binary', '--no-renames', '--no-ext-diff', parent, repo.commit, '--', ...paths]);
   d.copy = makeCopy(base, d, dir => {
@@ -103,7 +104,7 @@ async function replay(repo, cmd, { tests, cwd, level, timeoutSec, exercise }) {
     const result = await runOnce(cmd, d.copy, cwd, timeoutSec, repo.root);
     result.failLines = failLines(before, result);
     const reason = verdict(before, result);
-    if (reason || result.code === 127) throw new UsageError('The old code must fail a regression test. ' + (reason || 'Command missing.'));
+    if (reason) throw new UsageError('The old code must fail a regression test. ' + reason);
     if (copyGit(d, 'diff', '--name-only', d.start)) throw new UsageError('The test changed tracked files. Choose a clean test command.');
     d.symptom = result.failed.length ? result.failed : result.failLines;
     saveDrill(repo, d);
@@ -123,38 +124,38 @@ async function plant(repo, cmd, { bugs, cwd, level, timeoutSec }) {
   if (bugs.length < 2) throw new UsageError('give two or three --bug candidates in the part being learned, so the planted one is not known in advance');
   const cands = shuffle(bugs.map((spec) => { const ops = parseOps(repo, [], [spec]); return { spec, op: ops[0], text: applyOps(ops).get(ops[0].file) }; }));
   const tried = [];
-  const found = await withScratch(repo, async (wt) => {
-    const before = await runOnce(cmd, wt, cwd, timeoutSec, repo.root);
-    if (before.timedOut || before.code !== 0) return { before, failedAsCommitted: true };
-    const limit = Math.min(timeoutSec, Math.max(30, Math.ceil(before.seconds * 5)));
-    for (const c of cands) {
-      const file = path.join(wt, c.op.file), original = fs.readFileSync(file, 'utf8');
-      fs.writeFileSync(file, c.text);
-      const result = await runOnce(cmd, wt, cwd, limit, repo.root);
-      fs.writeFileSync(file, original);
+  const before = await withScratch(repo, wt => runOnce(cmd, wt, cwd, timeoutSec, repo.root));
+  if (before.timedOut || before.code !== 0 || before.failed.length) {
+    throw new UsageError(`the command already fails as committed (${before.timedOut ? 'it hung' : `exit code ${before.code}`}), so a bug can't be told apart from it. Narrow it to tests that pass. End of its output:\n${clipLines(before.output.trimEnd().split('\n').slice(-15).join('\n'), 15)}`);
+  }
+  const id = nextId(repo);
+  const limit = Math.min(timeoutSec, Math.max(30, Math.ceil(before.seconds * 5)));
+  let copy, result, c;
+  for (const candidate of cands) {
+    copy = makeCopy(repo, { id }, dir => fs.writeFileSync(path.join(dir, candidate.op.file), candidate.text));
+    try {
+      result = await runOnce(cmd, copy, cwd, limit, repo.root);
       result.failLines = failLines(before, result);
       const why = verdict(before, result);
-      tried.push(why || 'planted');
-      if (!why) return { before, result, c };
+      if (why) tried.push(why);
+      else if (copyGit({ copy }, 'diff', '--name-only', 'HEAD')) throw new UsageError('The test changed tracked files. Choose a clean command.');
+      else { c = candidate; break; }
+    } finally {
+      if (!c) fs.rmSync(path.dirname(copy), { recursive: true, force: true });
     }
-    return { before };
-  });
-  if (found.failedAsCommitted) {
-    throw new UsageError(`the command already fails as committed (${found.before.timedOut ? 'it hung' : `exit code ${found.before.code}`}), so a bug can't be told apart from it. Narrow it to tests that pass. End of its output:\n${clipLines(found.before.output.trimEnd().split('\n').slice(-15).join('\n'), 15)}`);
   }
   const counts = Object.entries(tried.reduce((m, t) => ({ ...m, [t]: (m[t] || 0) + 1 }), {})).map(([k, n]) => `${n} ${k}`).join(', ');
-  if (!found.c) return `# No drill planted\n\nNone of the ${plural(cands.length, 'candidate')} made a test fail only with it (${counts}). Write bugs the tests this command runs would catch: change a condition, a boundary, an order or a default in code those tests reach, keep the code valid, and plant again.\n`;
-  const { c, before, result } = found;
-  const id = nextId(repo);
+  if (!c) return `# No drill planted\n\nNone of the ${plural(cands.length, 'candidate')} made a test fail only with it (${counts}). Write bugs the tests this command runs would catch: change a condition, a boundary, an order or a default in code those tests reach, keep the code valid, and plant again.\n`;
   const newly = result.failed.filter((t) => !before.failed.includes(t));
   const d = { id, created: today(), root: repo.root, commit: repo.commit, cmd, cwd, timeoutSec, level, status: 'open', candidates: cands.length,
     bug: { file: c.op.file, start: c.op.start, end: c.op.end, code: c.op.code, was: c.op.lines.slice(c.op.start - 1, c.op.end), now: c.op.applied },
     symptom: { failed: newly, failLines: result.failLines, tail: result.output.trimEnd().split('\n').slice(-30).join('\n'), seconds: result.seconds },
     guesses: [], checks: [] };
-  d.copy = makeCopy(repo, d, dir => fs.writeFileSync(path.join(dir, d.bug.file), c.text));
+  d.copy = copy;
+  d.start = copyGit(d, 'rev-parse', 'HEAD');
   saveDrill(repo, d);
   const out = [`# Drill ${id} planted`, '',
-    `One of your ${plural(cands.length, 'candidate')}, tried in random order, is now in a copy of the code${tried.length > 1 ? ` (the others tried first: ${counts.replace(/, 1 planted|1 planted, |1 planted/, '')})` : ''}. Which one is not shown, here or anywhere the learner can see before \`drill reveal\`.`, '',
+    `One of your ${plural(cands.length, 'candidate')}, tried in random order, is now in a copy of the code${tried.length ? ` (others tried first: ${counts})` : ''}. Which one is not shown, here or anywhere the learner can see before \`drill reveal\`.`, '',
     `- The learner's copy: \`${d.copy}\`. They debug it there, their own way: read it, add prints, run \`${cmd}\`${cwd ? ` from \`${cwd}\`` : ''}, use a debugger. It is a fresh repository whose one commit already has the bug, so \`git diff\` shows only their own changes.`,
     `- Their real checkout is untouched. Comparing it with the copy would give the answer away; it is a practice, so ask them not to.`, '',
     '## The symptom', '', `\`${cmd}\` failed with the bug (exit code ${result.code}, ${result.seconds}s); as committed it passes.`, ''];
@@ -162,7 +163,7 @@ async function plant(repo, cmd, { bugs, cwd, level, timeoutSec }) {
   else if (result.failLines.length) out.push('Lines only the run with the bug printed that mention a failure:', '', code(result.failLines.join('\n')), '');
   out.push('End of the output:', '', code(clipLines(d.symptom.tail, 30)), '',
     `Give the learner the symptom at the drill's level, not this whole report: **easy**, the failing test and its message; **medium**, the failing test's name and what it expected; **hard**, a bug report in a user's words, written from the failing test. The end of the output can name the file and line: don't pass that on above easy.`, '',
-    `Next: \`learn-code drill guess ${id} --at <file>:<line>\` when they name a line, \`learn-code drill check ${id}\` when they have changed the copy, \`learn-code drill reveal ${id} --hints <n>\` at the end.`);
+    `Next: \`learn-code drill guess ${id} --at <file>:<line>\` when they name a line, \`learn-code drill check ${id}\` when they have changed the copy, \`learn-code drill reveal ${id} --hints <n>\` only on request.`);
   return out.join('\n') + '\n';
 }
 
@@ -173,7 +174,16 @@ function guess(repo, d, at) {
   const loc = parseLocation(at);
   const file = loc.file.replace(d.copy + '/', '').replace(/^\.\//, '');
   const [a, b] = plantedAt(d.bug);
-  const hit = file === d.bug.file && loc.start <= b && loc.end >= a;
+  let shift = 0;
+  if (file === d.bug.file && d.start) {
+    const diff = copyGit(d, 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '-U0', d.start, '--', ':(literal)' + file);
+    for (const hunk of diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+\d+(?:,(\d+))? @@/gm)) {
+      const start = Number(hunk[1]), removed = Number(hunk[2] ?? 1);
+      if (start + removed <= a && start < a) shift += Number(hunk[3] ?? 1) - removed;
+      else if (removed && start <= b) return 'The original lines have changed. Use drill check to test your edit.\n';
+    }
+  }
+  const hit = file === d.bug.file && loc.start <= b + shift && loc.end >= a + shift;
   const result = hit ? 'hit' : file === d.bug.file ? 'right file' : 'elsewhere';
   d.guesses.push({ at: `${file}:${loc.start}${loc.end > loc.start ? '-' + loc.end : ''}`, result, date: today() });
   saveDrill(repo, d);
@@ -188,9 +198,9 @@ async function check(repo, d) {
   if (d.fix && copyGit(d, 'diff', '--name-only', d.start, '--', ...d.tests.map(f => ':(literal)' + f))) {
     throw new UsageError('Restore the original test files before checking the repair.');
   }
-  const r = await runBounded(d.cmd, { cwd: path.join(d.copy, d.cwd || ''), timeoutSec: d.timeoutSec || 300, root: repo.root });
+  const r = await runOnce(d.cmd, d.copy, d.cwd, d.timeoutSec || 300, repo.root);
   const diff = copyGit(d, 'diff', d.start || 'HEAD', '--', '.');
-  const fixed = r.code === 0 && !r.timedOut;
+  const fixed = r.code === 0 && !r.failed.length && !r.timedOut;
   d.checks.push({ date: today(), fixed, changed: !!diff });
   if (d.status !== 'revealed') {
     d.status = fixed && diff ? 'passed' : 'open';
