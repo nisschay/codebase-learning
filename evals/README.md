@@ -44,6 +44,8 @@ Every miss recorded with `learn-code feedback add` is a candidate, and so is any
 
 The cases check observable teaching behavior. They cannot measure whether a learner retains an idea. The review and revision cases continue through a misconception and a new decision. The replay case revisits a revealed drill with no notes.
 
+A required command counts only when the transcript contains a successful tool result for its ID. Forbidden commands count even if they failed. An unknown case name or a run with no executed cases returns a nonzero status.
+
 A turn with a `regression` expectation uses the CLI trace log for that turn. It must show a passing baseline at the pinned commit, the specified edit, and a matching failed test without a timeout. A command string alone cannot pass. A turn with `video: true` must also produce a nonempty MP4 in the isolated run folder. Keep a rejected counterexample and a correct paraphrase in [the grader tests](../test/grade.test.mjs) when tightening a check.
 
 ## Can a developer repair a new bug seven days later?

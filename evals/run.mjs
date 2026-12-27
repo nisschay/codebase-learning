@@ -84,7 +84,8 @@ async function runCase(c, clone) {
     if (added.status !== 0) throw new Error(`git worktree add failed in ${clone}: ${added.stderr.trim()}`);
     // A teammate's checkout has its dependencies installed and its machine-local settings; a fresh worktree has neither.
     linkLocal(clone, wt, git(wt, 'ls-files').stdout.split('\n').filter(Boolean));
-    spawnSync(process.execPath, [path.join(ROOT, 'bin', 'learn-code.mjs'), 'install', '--repo', wt], { encoding: 'utf8' });
+    const install = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'learn-code.mjs'), 'install', '--repo', wt], { encoding: 'utf8' });
+    if (install.status !== 0) throw new Error('Skill installation failed: ' + (install.stderr || install.error));
     const status = () => git(wt, 'status', '--porcelain').stdout;
     const clean = status();
     const bin = path.join(base, 'bin');
@@ -130,8 +131,12 @@ async function runCase(c, clone) {
   return { fails, cost, dir };
 }
 
+const only = o.only === undefined ? null : new Set(o.only.split(','));
+for (const id of only || []) if (!cases.some(c => c.id === id)) {
+  console.error('Unknown eval case: ' + id);
+  process.exit(2);
+}
 if (spawnSync('claude', ['--version']).status !== 0) { console.error('claude is not on PATH; the evals run the skill through `claude -p`.'); process.exit(2); }
-const only = o.only ? new Set(o.only.split(',')) : null;
 const found = clones();
 let passed = 0, failed = 0, skipped = 0, spent = 0;
 const started = Date.now();
@@ -161,4 +166,4 @@ async function worker() {
 }
 await Promise.all(Array.from({ length: Math.min(JOBS, todo.length) }, worker));
 console.log(`\n${passed} passed, ${failed} failed, ${skipped} skipped; $${spent.toFixed(2)} spent, ${Math.round((Date.now() - started) / 1000)}s wall time`);
-process.exit(failed ? 1 : 0);
+process.exit(failed || !passed ? 1 : 0);

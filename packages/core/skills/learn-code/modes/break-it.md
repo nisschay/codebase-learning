@@ -1,6 +1,6 @@
 # Break it: a debugging drill
 
-The learner gets a copy of the code with one real bug planted, the symptom a test shows, and nothing else. They find it and fix it. Debugging is learned by debugging, and a bug in code they are learning makes them read that code with a purpose. Nobody, you included, is told which bug was planted until the end, so you cannot give it away.
+Give the learner a failing test in a separate copy. Let them diagnose and repair the failure.
 
 ## Steps
 
@@ -12,6 +12,7 @@ The learner gets a copy of the code with one real bug planted, the symptom a tes
    - at the level they asked for. **easy**: the failing test names the function. **medium**: the symptom shows a step or two away from the cause. **hard**: the cause is in another file from the symptom, or only some inputs fail
 
    Then plant: `learn-code drill plant "<test command>" --bug '<file>:<line>=<code>' --bug '...' --level medium`. It tries them in random order and keeps the first that makes the tests fail only with it, in a copy of the code it prints. Write each `--bug` in the file's own language, with the indentation of the line it replaces.
+   Check the symptom before sharing. Discard setup, syntax or build failures and plant again.
 3. **Hand over the symptom, not the bug.** Tell them where the copy is and what failed, at the level: **easy** gets the failing test names and their messages, **medium** the test names, **hard** only what a user would notice ("retries stop one try early"). Then stop and wait.
 4. **Hints climb a ladder, one rung per request**, and the learner always takes the last step:
    0. none: "what does the failing test expect, and what did it get?"
@@ -22,11 +23,11 @@ The learner gets a copy of the code with one real bug planted, the symptom a tes
    5. the lines, as a question they answer ("what does this comparison do when the attempt number is 3?")
    Count the rungs you gave.
 5. **Check their guesses and their fix with the tool**, never by eye: `learn-code drill guess <id> --at <file>:<line>` says whether a line they name is the bug (right lines, right file, or elsewhere); `learn-code drill check <id>` runs the tests in the copy as they changed it and prints their diff. A fix that only passes because it hard-codes the test's value is not a fix; ask what input would still fail.
-6. **Reveal and name it.** `learn-code drill reveal <id> --hints <rungs given>` shows the planted change and records the drill in their progress. Then ask them: what kind of bug it was, what symptom pointed to it, and what test would have caught it sooner. Their answers matter more than the time it took.
+6. **Reveal on request.** Checking already records the attempt. Use `learn-code drill reveal <id> --hints <count>` only when asked. Ask them what kind of bug it was, what symptom pointed to it, and what test would have caught it sooner. Their answers matter more than the time it took.
 
 ## Without the command
 
-In a scratch worktree (main skill), apply one bug yourself without telling the learner which file, confirm the narrowed tests fail with it and pass without it, then run the same steps from 3. Keep the bug written down outside the copy.
+In a [disposable worktree](experiments.md), apply one bug yourself without telling the learner which file, confirm the narrowed tests fail with it and pass without it, then run the same steps from 3. Keep the bug written down outside the copy.
 
 ## Done when
 

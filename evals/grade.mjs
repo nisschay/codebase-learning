@@ -6,14 +6,25 @@ import path from 'node:path';
 
 // { sessionId, commands, reply, cost, error } from the stream's JSON lines.
 export function parseTranscript(text) {
-  const t = { sessionId: null, commands: [], reply: '', cost: 0, error: null };
+  const pending = new Map();
+  const t = { sessionId: null, attempted: [], commands: [], reply: '', cost: 0, error: null };
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
     let e;
     try { e = JSON.parse(line); } catch { continue; }
     if (e.session_id) t.sessionId = e.session_id;
     if (e.type === 'assistant') {
-      for (const c of e.message?.content || []) if (c.type === 'tool_use' && c.name === 'Bash' && c.input?.command) t.commands.push(c.input.command);
+      for (const c of e.message?.content || []) if (c.type === 'tool_use' && c.name === 'Bash' && c.input?.command) {
+        t.attempted.push(c.input.command);
+        pending.set(c.id, c.input.command);
+      }
+    }
+    if (e.type === 'user' && Array.isArray(e.message?.content)) {
+      for (const c of e.message.content) {
+        if (c.type !== 'tool_result' || !pending.has(c.tool_use_id)) continue;
+        if (!c.is_error) t.commands.push(pending.get(c.tool_use_id));
+        pending.delete(c.tool_use_id);
+      }
     }
     if (e.type === 'result') {
       t.reply = e.result || '';
@@ -54,7 +65,7 @@ export function receipts(reply, root, files) {
     const end = +(b || a);
     const re = pathMatcher(p);
     const candidates = files.filter((f) => re.test(f));
-    const ok = candidates.some((f) => count(f) >= end && +a >= 1);
+    const ok = candidates.some((f) => count(f) >= end && end >= +a && +a >= 1);
     seen.set(text, { text, ok, why: ok ? null : candidates.length ? `line ${end} is past the end of ${candidates.join(', ')}` : 'no such file' });
   }
   return [...seen.values()];
@@ -79,7 +90,7 @@ export function gradeTurn(t, expect = {}, { root, files, earlier = [], traces = 
   if (t.error) fails.push(`the run ended with ${t.error}`);
   for (const r of expect.ran || []) if (!t.commands.some((c) => new RegExp(r).test(c))) fails.push(`never ran a command matching /${r}/`);
   for (const r of expect.ranSoFar || []) if (![...earlier, ...t.commands].some((c) => new RegExp(r).test(c))) fails.push(`never ran a command matching /${r}/ by this turn`);
-  for (const r of expect.notRan || []) { const c = t.commands.find((x) => new RegExp(r).test(x)); if (c) fails.push(`ran \`${c.slice(0, 120)}\`, which matches /${r}/`); }
+  for (const r of expect.notRan || []) { const c = (t.attempted ?? t.commands).find((x) => new RegExp(r).test(x)); if (c) fails.push(`ran \`${c.slice(0, 120)}\`, which matches /${r}/`); }
   const rs = receipts(t.reply, root, files);
   for (const r of rs.filter((x) => !x.ok)) fails.push(`receipt ${r.text} is not real: ${r.why}`);
   const valid = rs.filter((x) => x.ok).length;
