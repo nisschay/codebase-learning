@@ -3,6 +3,7 @@
 // keyed by the repository's first commit (the same across clones) and `git config user.name`.
 // It holds the calibration checks that close a session (confidence against score), the areas the learner rated and
 // the drills they tried. Keep self-ratings on their original scale.
+import { assess, diagnosis, recommend, reviews } from './coaching.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -47,6 +48,9 @@ function legacySessions(repo, learner) {
 }
 
 const PROGRESS_USAGE = `usage: learn-code progress [--repo .] [--learner <name>]
+       learn-code progress next [--principle <id>]
+       learn-code progress diagnose
+       learn-code progress assess <principle> --task "<behavior>" --outcome missed|assisted|independent [--date YYYY-MM-DD]
        learn-code progress revisit [--repo .] [--learner <name>]
        learn-code progress note "<what clicked and what to try next>" [--repo .] [--learner <name>]
        learn-code progress add --part "<part of the code>" --confidence <1-5> --score <right>/<asked> --weakest "<point>" [--at <file:line>]
@@ -54,16 +58,37 @@ const PROGRESS_USAGE = `usage: learn-code progress [--repo .] [--learner <name>]
   ${path.join(HOME, 'progress')} (never in the repo), keyed by the repository and git config user.name.`;
 
 export async function progressCommand(argv) {
+  const next = argv[0] === 'next';
+  const assessment = argv[0] === 'assess';
+  const diagnose = argv[0] === 'diagnose';
   const revisit = argv[0] === 'revisit';
   const note = argv[0] === 'note';
   if (note && (!argv[1]?.trim() || argv[1].startsWith('-'))) throw new UsageError('progress note needs a quoted note');
   const add = argv[0] === 'add';
+  const args = (note || assessment) ? argv.slice(2) : (add || revisit || diagnose || next) ? argv.slice(1) : argv;
   let o;
-  try { o = parseArgs({ args: note ? argv.slice(2) : (add || revisit) ? argv.slice(1) : argv, strict: true, options: { repo: { type: 'string' }, learner: { type: 'string' }, part: { type: 'string' }, confidence: { type: 'string' }, score: { type: 'string' }, weakest: { type: 'string' }, at: { type: 'string' }, help: { type: 'boolean', short: 'h' } } }).values; } catch (e) { throw new UsageError(e.message); }
-  if (o.help) return console.log(PROGRESS_USAGE);
+  const text = { type: 'string' };
+  const options = { repo: text, learner: text, help: { type: 'boolean', short: 'h' } };
+  if (assessment) Object.assign(options, { task: text, outcome: text, date: text });
+  if (next) options.principle = text;
+  if (add) Object.assign(options, { part: text, confidence: text, score: text, weakest: text, at: text });
+  try { o = parseArgs({ args, options }).values; } catch (e) { throw new UsageError(e.message); }
+  if (o.help || (assessment && argv[1] === '--help')) return console.log(PROGRESS_USAGE);
   const repo = openRepo(o.repo || '.');
   const learner = o.learner || repo.learner();
   const p = loadProgress(repo, learner);
+
+  if (next) return console.log(recommend(p.data, o.principle, repo.commit, today()));
+  if (assessment) {
+    assess(p.data, argv[1], o, today(), repo.commit);
+    saveProgress(p);
+    return console.log(diagnosis(p.data));
+  }
+  if (diagnose) {
+    const weak = p.data.sessions.filter(s => s.weakest).slice(-3);
+    return console.log([diagnosis(p.data), ...weak.map(s => `Earlier check on ${s.part} (${s.raw}) - ${s.weakest}`),
+      ...(p.data.drills || []).slice(-3).map(d => `Drill ${d.id} - ${d.fixed ? 'checks passed' : 'no passing edit recorded'}, answer ${d.revealed === false ? 'hidden' : 'shown'}`)].join('\n'));
+  }
 
   const md = p.file.slice(0, -5) + '.md';
   if (revisit) {
@@ -76,10 +101,11 @@ export async function progressCommand(argv) {
       const next = d.followUp && !p.data.drills.some(x => x.exercise === d.followUp) ? ' Try ' + d.followUp + '.' : '';
       return `- ${d.date}: ${d.id} (${topic}) - ${outcome}, answer ${d.revealed === false ? 'hidden' : 'shown'}${hints}.${next}`;
     });
-    if (!notes.length && !weak.length && !drills.length) return console.log('No saved learning yet. Ask for a lesson, then save what clicked with learn-code progress note.');
+    const due = reviews(p.data, today());
+    if (!notes.length && !weak.length && !drills.length && !due.length) return console.log('No saved learning yet. Ask for a lesson, then save what clicked with learn-code progress note.');
     return console.log(['# Revisit what you learned', '', 'Current commit: ' + repo.commit,
       'These are past observations. Recheck the current code before using them.', '',
-      ...notes, ...weak.map(s => `- ${s.date}: ${s.part} - revisit ${s.weakest}`), ...drills, '',
+      ...due, ...notes, ...weak.map(s => `- ${s.date}: ${s.part} - revisit ${s.weakest}`), ...drills, '',
       'Agent: prefer an explicit next request. Otherwise choose a relevant exercise. Ask the learner to explain it from memory before showing the old explanation. Verify against the current code, then try a different boundary or failure. Save a new note only if asked.',
     ].join('\n'));
   }
@@ -100,6 +126,7 @@ export async function progressCommand(argv) {
 
   const sessions = [...legacySessions(repo, learner), ...p.data.sessions].sort((a, b) => a.date.localeCompare(b.date));
   const out = [`# Progress: ${learner} in ${path.basename(repo.root)}`, ''];
+  if (p.data.attempts?.length) out.push(diagnosis(p.data), '');
   if (sessions.length) {
     out.push('## Calibration checks', '', table(['date', 'part', 'confidence', 'score', 'weakest point'], sessions.slice(-12).map((s) => [s.date, s.part, `${s.confidence}/5`, s.raw || `${Math.round(s.score * 100)}%`, `${s.weakest}${s.at ? ` (${s.at})` : ''}`])), '');
   }
@@ -110,7 +137,7 @@ export async function progressCommand(argv) {
   }
   if (drills.length) out.push('## Break-it drills', '', table(DRILL_HEADERS, drillRows(drills.slice(-10))), '');
   if (fs.existsSync(md)) out.push('## Personal notes', '', fs.readFileSync(md, 'utf8').trim().split('\n').slice(-10).join('\n'), '', 'Notes in ' + md);
-  else if (!sessions.length && !drills.length && !areas) out.push('Nothing recorded yet. After a calibration check: `learn-code progress add --part ... --confidence N --score R/A --weakest "..."`.');
+  else if (!sessions.length && !drills.length && !areas && !p.data.attempts?.length) out.push('Nothing recorded yet. After a calibration check: `learn-code progress add --part ... --confidence N --score R/A --weakest "..."`.');
   out.push(`Stored in ${p.file}`);
   console.log(out.join('\n'));
 }

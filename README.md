@@ -35,6 +35,8 @@ See [installation and release steps](docs/install.md).
 | Revisit it later | “Revisit what I learned in this repo.” |
 | Share a lesson | `learn-code walkthrough export <id> --out lesson.html` |
 
+[Adaptive practice](docs/adaptive-practice.md) connects ten engineering topics to real code. Start with `learn-code curriculum`, use `learn-code progress next` for a practice suggestion, and check an independent repair with `learn-code contribute --help`.
+
 [Two interactive lessons](docs/learning-paths.md) take you through a retry deadline and a handler test that uses a mock. Both finish with a new problem to solve independently.
 
 [Four historical bugs, an async follow-up and a review example](docs/practice.md) explain how to get started. Run `learn-code --help` for all commands.

@@ -26,6 +26,8 @@ Narration goes through the same Kokoro path as the explainer, and a phrase in `a
 
 Explain gives a direct answer. Teach pauses at a prediction, then follows the evidence. Challenge keeps the solution hidden until the learner asks. The selected method applies to every guide under `packages/core/skills/learn-code/modes/`. Personal installation copies those files for Codex and Claude Code without changing instructions.
 
+[Adaptive practice](adaptive-practice.md) keeps learner-reported attempts in personal progress. `coaching.mjs` derives guidance and review dates from the ordered attempts for each topic. The teaching agent applies `curriculum.mjs` prompts to real code. The contribution check uses the same working snapshot as review, restores only selected test changes for the reproduction on HEAD and runs each command in a fresh scratch copy. Passing checks never write an assessment.
+
 ## The agent's tools
 
 The teaching agent reads the code itself, in whatever language it is: no code under `packages/core/src/evidence/` parses source, knows a language or a test runner, or calls a model. Code there does only what reading cannot: git history, running the repo's own command with the agent's lines in a scratch copy, and memory across sessions. Per-language code was tried first (entry-point patterns, import graphs, test discovery and trace hooks per language) and removed: every language and framework needed its own heuristics, each had misses, and the agent already knows all of them.
