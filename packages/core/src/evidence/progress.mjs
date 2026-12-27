@@ -2,7 +2,7 @@
 //   $LEARN_CODE_HOME/progress/<repo folder>-<first commit>/<learner>.json   (LEARN_CODE_HOME defaults to ~/.learn-code)
 // keyed by the repository's first commit (the same across clones) and `git config user.name`.
 // It holds the calibration checks that close a session (confidence against score), the areas the learner rated and
-// the break-it drills they finished. Confidence c (1 to 5) is read as an expected score of (c - 1) / 4.
+// the drills they tried. Keep self-ratings on their original scale.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -38,17 +38,6 @@ export function saveProgress({ file, data }) {
   fs.renameSync(tmp, file);
 }
 
-// Confidence against score over the last 20 calibration checks.
-function describeCalibration(sessions) {
-  const recent = sessions.slice(-20);
-  if (!recent.length) return 'No calibration checks recorded yet.';
-  const pct = (f) => Math.round(100 * recent.reduce((n, x) => n + f(x), 0) / recent.length);
-  const confidence = pct((x) => (x.confidence - 1) / 4), score = pct((x) => x.score);
-  const gap = confidence - score;
-  const label = gap > 15 ? 'more confident than their answers show' : gap < -15 ? 'less confident than their answers show' : 'about as confident as their answers show';
-  return `Over the last ${plural(recent.length, 'check')}: confidence ${confidence}% against a score of ${score}%, ${label}.`;
-}
-
 // The old one-line-per-session log the skill wrote before the CLI kept JSON; still read so history is not lost.
 function legacySessions(repo, learner) {
   const file = path.join(HOME, 'progress', `${path.basename(repo.root)}.md`);
@@ -80,11 +69,18 @@ export async function progressCommand(argv) {
   if (revisit) {
     const notes = fs.existsSync(md) ? fs.readFileSync(md, 'utf8').trim().split('\n').filter(Boolean).slice(-5) : [];
     const weak = p.data.sessions.filter(s => s.weakest).slice(-3);
-    if (!notes.length && !weak.length) return console.log('No saved learning yet. Ask for a lesson, then save what clicked with learn-code progress note.');
+    const drills = (p.data.drills || []).slice(-3).map(d => {
+      const outcome = d.fixed ? 'selected checks passed' : d.checked ? 'no passing edit' : 'no passing edit recorded';
+      const hints = d.hints == null ? '' : ', ' + plural(d.hints, 'hint');
+      const topic = d.exercise || (d.at?.startsWith('fix ') ? 'historical repair' : 'debugging');
+      const next = d.followUp && !p.data.drills.some(x => x.exercise === d.followUp) ? ' Try ' + d.followUp + '.' : '';
+      return `- ${d.date}: ${d.id} (${topic}) - ${outcome}, answer ${d.revealed === false ? 'hidden' : 'shown'}${hints}.${next}`;
+    });
+    if (!notes.length && !weak.length && !drills.length) return console.log('No saved learning yet. Ask for a lesson, then save what clicked with learn-code progress note.');
     return console.log(['# Revisit what you learned', '', 'Current commit: ' + repo.commit,
       'These are past observations. Recheck the current code before using them.', '',
-      ...notes, ...weak.map(s => `- ${s.date}: ${s.part} - revisit ${s.weakest}`), '',
-      'Agent: choose one relevant topic. Ask the learner to explain it from memory before showing the old explanation. Verify against the current code, then try a different boundary or failure. Save a new note only if asked.',
+      ...notes, ...weak.map(s => `- ${s.date}: ${s.part} - revisit ${s.weakest}`), ...drills, '',
+      'Agent: prefer an explicit next request. Otherwise choose a relevant exercise. Ask the learner to explain it from memory before showing the old explanation. Verify against the current code, then try a different boundary or failure. Save a new note only if asked.',
     ].join('\n'));
   }
   if (note) {
@@ -98,12 +94,12 @@ export async function progressCommand(argv) {
     if (!o.part || !(Number.isInteger(confidence) && confidence >= 1 && confidence <= 5) || !m || +m[2] === 0 || +m[1] > +m[2]) throw new UsageError('progress add needs --part, --confidence (a whole number from 1 to 5) and --score <right>/<asked>');
     p.data.sessions.push({ date: today(), part: o.part, confidence, score: +m[1] / +m[2], raw: o.score, weakest: o.weakest || '', at: o.at || '' });
     saveProgress(p);
-    console.log(`Recorded for ${learner}: ${o.part}, confidence ${confidence}/5, score ${o.score}.\n${describeCalibration(p.data.sessions)}\nSaved in ${p.file}`);
+    console.log(`Recorded for ${learner}: ${o.part}, confidence ${confidence}/5, score ${o.score}.\nSaved in ${p.file}`);
     return;
   }
 
   const sessions = [...legacySessions(repo, learner), ...p.data.sessions].sort((a, b) => a.date.localeCompare(b.date));
-  const out = [`# Progress: ${learner} in ${path.basename(repo.root)}`, '', describeCalibration(sessions), ''];
+  const out = [`# Progress: ${learner} in ${path.basename(repo.root)}`, ''];
   if (sessions.length) {
     out.push('## Calibration checks', '', table(['date', 'part', 'confidence', 'score', 'weakest point'], sessions.slice(-12).map((s) => [s.date, s.part, `${s.confidence}/5`, s.raw || `${Math.round(s.score * 100)}%`, `${s.weakest}${s.at ? ` (${s.at})` : ''}`])), '');
   }

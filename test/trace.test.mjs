@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fixtureRepo, cli, worktrees } from './evidence-helpers.mjs';
@@ -103,7 +102,9 @@ test('a probe inside the lines an edit replaces is refused, not silently deleted
 test('a scratch copy left by a killed run is removed by the next one; a live one is kept', (t) => {
   const r = shRepo();
   t.after(r.cleanup);
-  const tmp = fs.realpathSync(os.tmpdir());
+  // Other traces sweep the system temp folder and could remove the simulated
+  // dead owner before git has finished adding its worktree.
+  const tmp = path.dirname(r.dir);
   const leftover = (pid) => {
     const dir = fs.mkdtempSync(path.join(tmp, 'learn-code-scratch-'));
     fs.writeFileSync(path.join(dir, '.learn-code-owner'), String(pid));
@@ -112,13 +113,14 @@ test('a scratch copy left by a killed run is removed by the next one; a live one
   };
   const dead = spawnSync('true').pid;
   const stale = leftover(dead), mine = leftover(process.pid);
-  t.after(() => fs.rmSync(mine, { recursive: true, force: true }));
   assert.equal(worktrees(r.dir), 3);
-  const { code, err } = cli(['trace', 'sh test/run.sh', '--probe', `lib/charge.sh:4=echo "${MARK} x"`], { cwd: r.dir });
+  const { code, err } = cli(['trace', 'sh test/run.sh', '--probe', `lib/charge.sh:4=echo "${MARK} x"`], { cwd: r.dir, tmpdir: tmp });
   assert.equal(code, 0, err);
   assert.ok(!fs.existsSync(stale), 'the dead run\'s copy is gone');
   assert.ok(fs.existsSync(mine), 'a running process\'s copy is kept');
   assert.equal(worktrees(r.dir), 2, 'git forgot the dead copy too');
+  r.git('worktree', 'remove', '--force', path.join(mine, 'my repo'));
+  assert.equal(worktrees(r.dir), 1);
 });
 
 test('--cwd is a folder inside the repository', (t) => {

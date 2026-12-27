@@ -21,7 +21,7 @@ Use a trusted local clone, or offer to fetch the requested public repository sep
 
     learn-code drill replay "python -m pytest -q tests/test_tenacity.py::TestEnabled --junitxml=result.xml" --fix 26f719dc73d3c5612b9c1b8d18a7883837790ad8 --test-file tests/test_tenacity.py
 
-Start with the symptom: a failing function runs repeatedly despite retries being disabled. A follow-up is to test the asynchronous path with a fresh exercise. For another repository, find and verify its own historical case as above.
+Start with the symptom: a failing function runs repeatedly despite retries being disabled. After the synchronous checks pass, ask which other caller depends on the guarantee. Let them find it. Offer `learn-code practice start retries-off-async --repo .` in a fresh copy before revealing the full historical diff, which includes both repairs. Compare the number of invocations and the caller's exception. A passing check covers only its selected tests. Never reveal just to save progress. For another repository, find and verify its own historical case as above.
 
 ## A pattern without a repository
 

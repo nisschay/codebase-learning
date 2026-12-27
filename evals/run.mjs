@@ -97,14 +97,25 @@ async function runCase(c, clone) {
     let session = null;
     const earlier = [];
     for (const [i, turn] of c.turns.entries()) {
-      const r = await claude(turn.say, { cwd: wt, env, resume: session });
+      const log = path.join(dir, 'trace-' + (i + 1));
+      const turnEnv = turn.expect.regression ? { ...env, LEARN_CODE_TRACE_LOG: log } : env;
+      const r = await claude(turn.say, { cwd: wt, env: turnEnv, resume: session });
+      if (turn.expect.video) {
+        const runs = path.join(env.LEARN_CODE_HOME, 'runs');
+        if (!fs.existsSync(runs) || !fs.readdirSync(runs).some(name => {
+          const file = path.join(runs, name, 'video.mp4');
+          return fs.statSync(file, { throwIfNoEntry: false })?.size > 0;
+        })) fails.push('no rendered video in the temporary learning folder');
+      }
       fs.writeFileSync(path.join(dir, `turn-${i + 1}.jsonl`), r.out);
       const t = parseTranscript(r.out);
       if (!t.sessionId && r.code !== 0) t.error = `claude exited ${r.code}: ${r.err.trim().split('\n').slice(-2).join(' | ')}`;
       session = t.sessionId || session;
       cost += t.cost;
       fs.writeFileSync(path.join(dir, `turn-${i + 1}.md`), `> ${turn.say}\n\nCommands:\n${t.commands.map((x) => '    ' + x.split('\n').join('\n    ')).join('\n')}\n\n${t.reply}\n`);
-      const g = gradeTurn(t, turn.expect, { root: wt, files, earlier });
+      const traces = fs.existsSync(log) ? fs.readdirSync(log).filter(f => /^t\d+\.json$/.test(f))
+        .map(f => JSON.parse(fs.readFileSync(path.join(log, f), 'utf8'))) : [];
+      const g = gradeTurn(t, turn.expect, { root: wt, files, earlier, traces, commit: c.commit });
       earlier.push(...t.commands);
       fails.push(...g.fails.map((f) => `turn ${i + 1}: ${f}`));
     }

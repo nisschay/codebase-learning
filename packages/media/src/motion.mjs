@@ -20,6 +20,8 @@ export const MOTION_USAGE = `usage: learn-code-media motion <spec.json | -> [--r
   scenes drawn by the spec's own code. Mix them freely. The spec format: @README@
   --repo <path>      the repository that code, diff, PR and source references are checked against (default: the
                      spec's "repo", else the current folder)
+  --json <text>      read a short non-sensitive spec from one argument instead of a file
+  --lesson-step <n>  narrate step n of an exported lesson JSON using its first cited line (one repository per step)
   --music <file>     an audio bed under the whole video (you must have the rights to it)
   --music-start <s>  where in the music to start, in seconds, e.g. on its first beat
   --check-only       check the spec and the layout, and stop
@@ -242,19 +244,61 @@ export function timeline(scenes, durations = {}) {
   });
 }
 
+// Reuse the same source and layout checks as an authored motion spec. Only
+// lesson fields enter the movie, never arbitrary scenes or local media paths.
+function lessonSpec(plan, index) {
+  const step = plan?.steps?.[Number(index) - 1];
+  if (!/^[1-9]\d*$/.test(index) || !step || !Array.isArray(step.receipts) || !step.receipts.length)
+    throw new UsageError('Choose a numbered lesson step with source receipts.');
+  const first = step.receipts[0];
+  if (!Array.isArray(plan.repositories) || typeof first?.repository !== 'string' || !first.repository.trim())
+    throw new UsageError('A lesson step needs a named source repository.');
+  const repo = plan.repositories.find(r => r?.name === first.repository);
+  if (!/^[0-9a-f]{40}$/.test(repo?.commit) || step.receipts.some(r => r?.repository !== first.repository))
+    throw new UsageError('A video step needs one pinned repository. Split cross-repository steps before rendering.');
+  if (!Number.isInteger(first.line) || first.line < 1 || typeof first.file !== 'string' || !first.file)
+    throw new UsageError('Invalid lesson source location.');
+  let end = first.line;
+  for (const ref of step.receipts.slice(1)) {
+    if (ref.file !== first.file || ref.line !== end + 1 || end - first.line >= 11) break;
+    end = ref.line;
+  }
+  const scenes = [];
+  function statement(id, eyebrow, text, tone, card) {
+    if (typeof text !== 'string' || !text.trim()) throw new UsageError('Missing text for ' + id);
+    const lines = [];
+    for (const word of text.trim().split(/\s+/)) {
+      if (!lines.length || lines.at(-1).length + word.length + 1 > (card ? 24 : 34)) lines.push(word);
+      else lines[lines.length - 1] += ' ' + word;
+    }
+    if (lines.length > 4) throw new UsageError('Shorten the ' + id + ' to four lines or use a custom motion spec.');
+    scenes.push({ id, kind: 'statement', eyebrow, lines, tone, say: text, card,
+      dur: words(text) / 2.4 + (id === 'question' ? 4 : 2) });
+  }
+  statement('question', 'Make a prediction', step.question, 'paper');
+  statement('explanation', 'Check the code', step.explanation, 'ink',
+    { type: 'code', file: first.file, start: first.line, end });
+  if (step.principle) statement('principle', 'The principle', step.principle, 'paper');
+  if (plan.challenge && Number(index) === plan.steps.length)
+    statement('challenge', 'Try it on your own', plan.challenge, 'accent');
+  return { title: plan.title + ' - step ' + index, commit: repo.commit, scenes };
+}
+
 export async function motion(argv) {
   let o;
   try {
     o = parseArgs({ args: argv, allowPositionals: true, strict: true, options: {
-      repo: { type: 'string' }, music: { type: 'string' }, 'music-start': { type: 'string' }, slug: { type: 'string' }, 'check-only': { type: 'boolean' }, 'no-video': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
+      json: { type: 'string' }, 'lesson-step': { type: 'string' }, repo: { type: 'string' }, music: { type: 'string' }, 'music-start': { type: 'string' }, slug: { type: 'string' }, 'check-only': { type: 'boolean' }, 'no-video': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
   } catch (e) { throw new UsageError(e.message); }
   const { values: v, positionals } = o;
   if (v.help) return console.log(MOTION_USAGE.replace('@README@', path.join(ROOT, 'motion', 'README.md')));
-  if (positionals.length !== 1) throw new UsageError('motion needs one spec file');
-  // "-" reads the spec from standard input, so an agent can pass it without writing a file.
-  const specFile = positionals[0] === '-' ? path.join(process.cwd(), 'spec.json') : path.resolve(expandHome(positionals[0]));
+  if (positionals.length !== (v.json === undefined ? 1 : 0)) throw new UsageError('Choose one spec file, - for stdin or --json <text>.');
+  const input = positionals[0] ?? '-';
+  const specFile = input === '-' ? path.join(process.cwd(), 'spec.json') : path.resolve(expandHome(input));
   let spec;
-  try { spec = JSON.parse(fs.readFileSync(positionals[0] === '-' ? 0 : specFile, 'utf8')); } catch (e) { throw new UsageError(`can't read ${positionals[0] === '-' ? 'the spec from standard input' : positionals[0]}: ${e.message}`); }
+  try { spec = JSON.parse(v.json ?? fs.readFileSync(input === '-' ? 0 : specFile, 'utf8')); }
+  catch (e) { throw new UsageError(`Cannot read the motion spec: ${e.message}`); }
+  if (v['lesson-step'] !== undefined) spec = lessonSpec(spec, v['lesson-step']);
   const repo = path.resolve(expandHome(v.repo || spec.repo || '.'));
   const inRepo = tryGit(repo, 'rev-parse', '--git-dir') != null;
   const music = v.music ? path.resolve(expandHome(v.music)) : spec.music ? fromDir(path.dirname(specFile), spec.music) : null;
@@ -331,4 +375,3 @@ function writeCaptions(d, run) {
   }
   fs.writeFileSync(path.join(run, 'captions.srt'), cues.join('\n'));
 }
-

@@ -10,18 +10,18 @@ const help = `learn-code <command>
 
 Tools for a teaching agent (git, the repo's own commands and a scratch copy; any language; each prints markdown):
   artifact  prepare or publish a lesson or video report in a GitHub PR Artifacts tab
-  review    capture the exact diff and revisions for a guided change review
+  review    show the captured diff or use --predict for changed paths only
   practice  list, inspect or start a verified public bug exercise
-  walkthrough  start, resume or advance a lesson across pinned repositories
+  walkthrough  start, revisit, check changes or export a lesson across pinned repositories
   map       what is in the repo, the team's guides, the build and CI files, the files that change most, who knows what
   why       learn-code why <file>:<line>[-<end>]   the commits, PRs, reviews, issues and people behind some lines
   trace     learn-code trace "<command>" [--working | --staged | --ref <sha>] --probe '<file>:<line>=<code>' [--edit ...] [--baseline]
             your lines added to a scratch copy, the repo's command run there: real values, real failures
   who       learn-code who <file>:<lines> | <folder>/   who to ask about some code
-  areas     learn-code areas [set <file> | rate --know <ids> --fuzzy <ids>]   the repo's areas and what the learner knows
+  areas     learn-code areas [--focus <id> | set <file> | rate --know <ids> --fuzzy <ids>]   the repo's areas and what the learner knows
   drill     learn-code drill plant "<test command>" --bug ... --bug ...   a bug hidden in a copy of the code to find and fix
             learn-code drill replay "<command>" --fix <sha> --test-file <path>   practise a past fix
-  progress  learn-code progress [note "<takeaway>" | add ...]   this learner's calibration checks (confidence against score), areas and drills
+  progress  learn-code progress [revisit | note "<takeaway>" | add ...]   personal notes, self-ratings, scores and drills
 
 When one of them is wrong or leaves something out:
   feedback  learn-code feedback add --command <name> --note "..."   recorded locally, read by whoever improves learn-code

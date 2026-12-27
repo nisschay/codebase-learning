@@ -9,3 +9,7 @@
 Without the CLI, read both versions. For a trusted committed revision use a detached scratch worktree. If the exact patch cannot be run, label the review as inspection only. Never use HEAD results to certify a local diff.
 
 For a deeper guided review, cover the full diff before choosing the riskiest behavior. After the prediction and evidence, ask the learner to explain the invariant in their own words and propose the smallest regression test. Try one changed input or failure that the current tests miss. Separate understanding, observed correctness, and remaining risks. If requested, author a resumable walkthrough with source receipts from the selected commits. Never turn a review into merge approval based on a quiz.
+
+## Predict the impact before reading a patch
+
+For an impact exercise run `learn-code review --predict` with the requested selection. Share the affected paths and one concrete failure question. Wait for the learner to name a caller, state owner, possible side effect and test. Read the exact captured diff with `learn-code review --ref <reviewed-sha> --base <base-sha>`. Compare their prediction with a sibling implementation and a negative case. Ask for a test that would reject a plausible wrong patch, then verify both versions. Keep inferred dependencies separate from files Git reports as changed.

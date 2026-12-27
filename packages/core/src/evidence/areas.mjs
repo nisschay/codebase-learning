@@ -10,7 +10,7 @@ import { UsageError } from '../errors.mjs';
 import { loadProgress, saveProgress, today } from './progress.mjs';
 import { table } from './md.mjs';
 
-const AREAS_USAGE = `usage: learn-code areas [--repo .]                       the areas, this learner's ratings and where to start
+const AREAS_USAGE = `usage: learn-code areas [--repo .] [--focus <id>]                       the areas, this learner's ratings and where to start
        learn-code areas set <file.json | ->                  save the areas the agent wrote (checked against the commit)
        learn-code areas rate --know <ids> --fuzzy <ids>      record what the learner said they know (comma-separated
                                                              area ids; every other area is new to them)
@@ -83,7 +83,19 @@ function startHere(d, ratings) {
 function report(repo, d, rated) {
   const ratings = rated?.ratings || {};
   const out = [`# Areas of ${path.basename(repo.root)}`, '', d.summary, '', `Written at ${String(d.commit).slice(0, 10)}${d.commit !== repo.commit ? ` (this checkout is at ${repo.commit.slice(0, 10)}; rewrite the areas if the code moved)` : ''}.`, '',
-    table(['area', 'what it does', 'where', 'start reading', ...(rated ? ['they said'] : [])], d.areas.map((a) => [a.name, a.does, a.paths.join(', '), a.start || '', ...(rated ? [RATINGS[ratings[a.id]] || 'not rated'] : [])])), ''];
+    table(['id', 'area', 'what it does', 'where', 'start reading', ...(rated ? ['they said'] : [])], d.areas.map((a) => [a.id, a.name, a.does, a.paths.join(', '), a.start || '', ...(rated ? [RATINGS[ratings[a.id]] || 'not rated'] : [])])), ''];
+  if (d.commit !== repo.commit) {
+    const changed = repo.changedFilesSince(d.commit);
+    if (!changed) out.push('Map revision unavailable. Recheck every area against this checkout.', '');
+    else {
+      const files = [...changed];
+      const touched = d.areas.filter(a => a.paths.some(p => {
+        const prefix = p.replace(/\/$/, '');
+        return changed.has(prefix) || files.some(f => f.startsWith(prefix + '/'));
+      }) || (a.start && changed.has(a.start.replace(/:\d+$/, ''))));
+      if (touched.length) out.push('Recheck changed paths in ' + list(touched.map(a => a.name)) + ' and their connections.', '');
+    }
+  }
   if (d.links?.length) out.push('How they connect: ' + d.links.map((l) => `${d.areas.find((a) => a.id === l.from).name} ${l.label} ${d.areas.find((a) => a.id === l.to).name}`).join('; ') + '.', '');
   if (!rated) out.push(`Not rated by ${repo.learner()} yet: ask which areas they know, then \`learn-code areas rate --know <ids> --fuzzy <ids>\`.`);
   else {
@@ -108,9 +120,10 @@ export async function areasCommand(argv) {
   let o;
   try {
     o = parseArgs({ args: sub ? argv.slice(1) : argv, strict: true, allowPositionals: true, options: {
-      repo: { type: 'string' }, know: { type: 'string' }, fuzzy: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+      focus: { type: 'string' }, repo: { type: 'string' }, know: { type: 'string' }, fuzzy: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   } catch (e) { throw new UsageError(e.message); }
   if (o.values.help) return console.log(AREAS_USAGE);
+  if (sub && o.values.focus !== undefined) throw new UsageError('--focus is for reading an area map.');
   const repo = openRepo(o.values.repo || '.');
   if (sub === 'set') {
     const src = o.positionals[0];
@@ -138,5 +151,11 @@ export async function areasCommand(argv) {
     process.stdout.write('Saved.\n\n' + report(repo, d, p.data.areas));
     return;
   }
-  process.stdout.write(report(repo, d, p.data.areas));
+  const focus = o.values.focus;
+  if (focus === undefined) return process.stdout.write(report(repo, d, p.data.areas));
+  if (!d.areas.some(a => a.id === focus)) throw new UsageError('no area ' + focus);
+  const links = (d.links || []).filter(l => l.from === focus || l.to === focus);
+  const visible = new Set([focus, ...links.flatMap(l => [l.from, l.to])]);
+  const areas = d.areas.filter(a => visible.has(a.id));
+  process.stdout.write(report(repo, { ...d, links, areas }, p.data.areas));
 }

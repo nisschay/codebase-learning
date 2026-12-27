@@ -32,8 +32,8 @@ export function fixtureRepo(commits) {
 }
 
 // Runs the CLI as a user would: not a TTY, from `cwd`, with HOME pointed somewhere harmless.
-export function cli(args, { cwd, home, input } = {}) {
-  const r = spawnSync(process.execPath, [BIN, ...args], { cwd, input, encoding: 'utf8', env: { ...process.env, ...(home ? { HOME: home, LEARN_CODE_HOME: path.join(home, '.learn-code') } : {}), GH_TOKEN: '', NO_COLOR: '1' }, timeout: 120000 });
+export function cli(args, { cwd, home, input, tmpdir } = {}) {
+  const r = spawnSync(process.execPath, [BIN, ...args], { cwd, input, encoding: 'utf8', env: { ...process.env, ...(tmpdir ? { TMPDIR: tmpdir } : {}), ...(home ? { HOME: home, LEARN_CODE_HOME: path.join(home, '.learn-code') } : {}), GH_TOKEN: '', NO_COLOR: '1' }, timeout: 120000 });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 

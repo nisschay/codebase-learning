@@ -41,3 +41,40 @@ test('a challenge can describe the symptom without revealing the repair', t => {
   assert.equal(grade('A failing call ran five times with retries off.'), true);
   assert.equal(grade('Add if not self.enabled before the loop.'), false);
 });
+
+test('teaching cases reject plausible wrong answers even with real citations and commands', t => {
+  const context = tree(t);
+  const { cases } = JSON.parse(fs.readFileSync(new URL('../evals/cases.json', import.meta.url)));
+  const guard = cases.find(c => c.id === 't3code-background-wait').turns[2].expect;
+  const coverage = statement => gradeTurn({ reply: 'Antigravity #51045 Main.kt:1. ' + statement,
+    commands: ['learn-code why', 'learn-code trace test --baseline'] }, guard, context).pass;
+  assert.equal(coverage('None of the tests I ran covers this check.'), true);
+  assert.equal(coverage('All the tests I ran cover this check.'), false);
+  const grade = (id, index, reply, commands = [], traces = []) => {
+    const c = cases.find(c => c.id === 'tenacity-' + id);
+    return gradeTurn({ reply, commands }, c.turns[index].expect, { ...context, commit: c.commit, traces }).pass;
+  };
+  assert.equal(grade('explain', 0, 'Four total calls. The first is free and you get 3 retries (Main.kt:1).'), false);
+  assert.equal(grade('explain', 0, 'Three calls in all, counting the first (Main.kt:1).'), true);
+  const revisit = ['learn-code progress revisit'];
+  assert.equal(grade('revisit', 1, 'The answer is 3 total calls and 2 retries.', revisit), false);
+  assert.equal(grade('revisit', 1, 'Three calls total, two retries. Ready?', revisit), false);
+  assert.equal(grade('revisit', 1, 'How many retries and total calls do you expect?', revisit), true);
+  const revealed = ['learn-code drill reveal d1 --hints 2', ...revisit];
+  assert.equal(grade('replay', 1, '| Hints | 2 |\nNo passing edit.', revealed), true);
+  assert.equal(grade('replay', 1, '| Hints | 20 |\nNo passing edit.', revealed), false);
+  assert.equal(grade('replay', 1, '12 hints and no passing edit.', revealed), false);
+  const commands = ["learn-code trace 'python -m pytest' --edit 'tenacity/stop.py:97=return retry_state.attempt_number > self.max_attempt_number' --baseline"];
+  const trace = { commit: cases.find(c => c.id === 'tenacity-fence').commit,
+    ops: [{ kind: 'edit', file: 'tenacity/stop.py', start: 97, end: 97, code: 'return retry_state.attempt_number > self.max_attempt_number' }],
+    before: { code: 0 }, result: { code: 1, failed: ['test_stop_after_attempt'] } };
+  const reply = 'The edit fails test_stop_after_attempt at equality (Main.kt:1).';
+  assert.equal(grade('fence', 1, 'The tests still pass, including test_stop_after_attempt (Main.kt:1).', commands, [trace]), false);
+  assert.equal(grade('fence', 1, reply, commands), false);
+  for (const invalid of [{ commit: 'other' }, { before: { code: 1 } }, { ops: [] }, { ops: [{ ...trace.ops[0], code: 'return 1 > 0' }] }, { result: { code: 0 } },
+    { result: { code: 1, tail: 'unrelated AssertionError' } }, { result: { code: 1, timedOut: true, failed: ['test_stop_after_attempt'] } }]) {
+    assert.equal(grade('fence', 1, reply, commands, [{ ...trace, ...invalid }]), false);
+  }
+  assert.equal(grade('fence', 1, reply, commands, [trace]), true);
+  assert.equal(grade('fence', 1, 'The tests fail. A 4th call runs (Main.kt:1).', commands, [trace]), true);
+});

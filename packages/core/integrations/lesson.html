@@ -11,13 +11,16 @@ p,pre{white-space:pre-wrap;overflow-wrap:anywhere}pre{font-size:13px;background:
 textarea{width:100%;min-height:120px;font:inherit;padding:12px;border:1px solid #8a9c89;border-radius:8px}
 button{font:inherit;padding:10px 18px;border:1px solid #193f2e;border-radius:8px;background:#193f2e;color:white;cursor:pointer;margin:16px 8px 0 0}
 button.secondary{background:transparent;color:#193f2e}button:disabled{opacity:.4;cursor:default}
+#principle{border-left:3px solid #38765a;padding:8px 14px;background:#f4f8f3}
+#challenge h2{font-size:20px}#challenge{border-top:1px solid #ced7cd}
+#receipts{padding:0;background:none;font-size:13px;color:#486351}
 footer{margin-top:28px;font-size:14px;color:#486351}details{margin:20px 0}
 </style>
 <main><header><small>LEARN-CODE · A LESSON TO TRY</small><h1 id="title"></h1><p>Make a prediction, check the explanation, then try the next step.</p></header>
 <article aria-live="polite"><small id="count"></small><h2 id="question"></h2>
 <label for="prediction">Your prediction</label><textarea id="prediction" placeholder="What do you expect, and why?"></textarea>
 <div><button id="reveal">Check explanation</button><button id="next" hidden>Next step</button><button id="back" class="secondary">Back</button></div>
-<section id="answer" hidden><h2>Check your reasoning</h2><p id="explanation"></p><pre id="receipts"></pre></section></article>
+<section id="answer" hidden><h2>Check your reasoning</h2><p id="explanation"></p><p id="principle"></p><details><summary>Source locations</summary><pre id="receipts"></pre></details><section id="challenge" hidden><h2>Try it on your own</h2><p id="task"></p></section></section></article>
 <footer>Your answer stays in this page's memory and clears when you reload. Source locations refer to the recorded commits. Open the matching source to verify them. This file makes no network requests.</footer></main>
 <script type="application/json" id="lesson">/*@LESSON@*/</script>
 <script>
@@ -31,7 +34,15 @@ function draw(){
  el('question').textContent=step.question;el('prediction').value=answers.get(index)||'';
  el('answer').hidden=true;el('next').hidden=true;el('reveal').hidden=false;el('back').disabled=index===0;
  el('explanation').textContent=step.explanation;
- el('receipts').textContent=step.receipts.map(r=>r.repository+' @ '+plan.repositories.find(x=>x.name===r.repository).commit+'\n'+r.file+':'+r.line).join('\n\n');
+ el('principle').hidden=!step.principle;
+ el('principle').textContent=step.principle?'Principle: '+step.principle:'';
+ el('challenge').hidden=index!==plan.steps.length-1||!plan.challenge;
+ el('task').textContent=plan.challenge||'';
+ el('receipts').textContent=plan.repositories.flatMap(repo=>{
+   const refs=step.receipts.filter(r=>r.repository===repo.name);
+   return refs.length?[repo.name+' @ '+repo.commit+'\n'+refs.map(r=>r.file+':'+r.line).join('\n')]:[];
+ }).join('\n\n');
+ document.querySelector('details').open=false;
 }
 el('prediction').addEventListener('input',()=>answers.set(index,el('prediction').value));
 el('reveal').onclick=()=>{el('answer').hidden=false;el('reveal').hidden=true;el('next').hidden=false;el('next').textContent=index===plan.steps.length-1?'Start again':'Next step';};

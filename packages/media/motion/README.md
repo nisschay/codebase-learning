@@ -119,3 +119,9 @@ Each video is saved in `~/.learn-code/runs/<slug>/`, which contains:
 
 - [examples/launch-learn-code.json](examples/launch-learn-code.json): a 27-second launch reel for learn-code, checked against this repository.
 - [examples/concept-tenacity-backoff.json](examples/concept-tenacity-backoff.json): a 34-second narrated concept animation of tenacity's `wait_exponential`, checked against [jd/tenacity](https://github.com/jd/tenacity) at the commit it names.
+
+## From a lesson
+
+Use `learn-code-media motion lesson.json --lesson-step 1 --repo /path/to/clone --check-only` on an exported walkthrough. Repeat without --check-only to narrate the question, answer and optional principle. The last step includes the challenge. Use short spoken sentences, with one pinned repository per step. The first cited line and consecutive lines from that file appear on the card, up to twelve lines.
+
+For a short non-sensitive spec in a read-only session, use `learn-code-media motion --json '<single-line JSON>' --check-only`. Command arguments can be logged. Prefer a file or standard input for private or lengthy specs.

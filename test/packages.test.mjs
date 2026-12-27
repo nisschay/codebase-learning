@@ -53,6 +53,13 @@ test('packed core works alone; packed media renders using only shipped assets an
   const lessonId = /Lesson ([a-f0-9]+)/.exec(run(cli, ['walkthrough', 'start', lessonPlan]))[1];
   run(cli, ['walkthrough', 'export', lessonId, '--out', sharedLesson]);
   assert.match(fs.readFileSync(sharedLesson, 'utf8'), /Check explanation/);
+  const portable = path.join(tmp, 'portable.json');
+  run(cli, ['walkthrough', 'export', lessonId, '--out', portable]);
+  assert.match(run(mediaCli, ['motion', portable, '--lesson-step', '1', '--repo', repo.dir, '--check-only']), /2 scenes pass/);
+  assert.equal(spawnSync(process.execPath, [mediaCli, 'motion', portable, '--lesson-step', '2', '--repo', repo.dir, '--check-only']).status, 2);
+  const malformed = JSON.parse(fs.readFileSync(portable, 'utf8'));
+  malformed.steps[0].receipts[0] = null;
+  assert.equal(spawnSync(process.execPath, [mediaCli, 'motion', '--json', JSON.stringify(malformed), '--lesson-step', '1', '--check-only']).status, 2);
   const artifact = JSON.parse(run(cli, ['artifact', '--pr', 'https://github.com/example/project/pull/1', '--file', sharedLesson, '--commit', repo.commits[0]]));
   assert.equal(artifact.status, 'prepared');
   assert.equal(artifact.args[artifact.args.indexOf('--type') + 1], 'embedded_html');
@@ -67,6 +74,7 @@ test('packed core works alone; packed media renders using only shipped assets an
     { id: 'hero', kind: 'hero', title: 'Packed' },
     { id: 'math', kind: 'concept', dur: 2, objects: [{ id: 'f', type: 'tex', tex: 'x^2', at: [0, 0] }], actions: [{ do: 'write', target: 'f', at: 0 }] }] }));
   assert.match(run(mediaCli, ['motion', spec, '--repo', repo.dir, '--check-only']), /2 scenes pass every check/);
+  assert.match(run(mediaCli, ['motion', '--json', fs.readFileSync(spec, 'utf8'), '--repo', repo.dir, '--check-only']), /2 scenes pass/);
   const { buildPage } = await import(pathToFileURL(path.join(media, 'src/pages.mjs')));
   const page = buildPage('read', { title: 'A lesson', sections: [] });
   assert.match(page, /data:font\/woff2;base64,/);
