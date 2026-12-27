@@ -21,9 +21,9 @@ export function shareFiles(data, run) {
     }
   }
   for (const sc of data.scenes) {
-    transcript.push('## ' + sc.title, '', sc.say, '', ...(sc.reveal ? [sc.reveal, ''] : []));
+    if (sc.say) transcript.push('## ' + (sc.title || sc.id), '', sc.say, '', ...(sc.reveal ? [sc.reveal, ''] : []));
     const start = offset + sc.lead;
-    add(sc.say, start, start + sc.audio * sc.sayEnd);
+    add(sc.say, start, start + sc.audio * (sc.sayEnd ?? 1));
     if (sc.reveal) add(sc.reveal, start + sc.audio * sc.revealAt, start + sc.audio);
     offset += sc.dur;
   }

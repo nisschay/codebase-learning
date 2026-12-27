@@ -16,6 +16,8 @@ test('intro, chapter, quiz and plain-words labels stay inside the card padding a
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   await page.goto(new URL('../packages/media/player/player.html', import.meta.url).href);
   assert.ok(await page.evaluate(() => window.fontsReady()));
+  assert.deepEqual(await page.evaluate(() => window.captionCues('It waits 3.5 seconds. Read app.js.').map(c => c.text)),
+    ['It waits 3.5 seconds.', 'Read app.js.']);
   for (const style of ['tour', 'example', 'breaks']) {
     const sb = { ...storyboard(r.commits[0]), brief: { style } };
     sb.scenes.splice(1, 0, { id: 'chapter', station: 'send', title: 'How sending works', chapter: 'Sending', code: [],

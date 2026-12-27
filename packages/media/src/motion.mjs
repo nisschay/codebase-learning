@@ -8,9 +8,10 @@ import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { RUNS, CACHE, ROOT, expandHome } from './paths.mjs';
+import { runFolder, slugify, CACHE, ROOT, expandHome } from './paths.mjs';
 import { words } from './text.mjs';
 import { narrate } from './voice.mjs';
+import { shareFiles } from './share.mjs';
 import { layoutCheck, stills, renderVideo } from './render.mjs';
 import { UsageError } from 'learn-code/errors';
 
@@ -27,7 +28,7 @@ export const MOTION_USAGE = `usage: learn-code-media motion <spec.json | -> [--r
   --check-only       check the spec and the layout, and stop
   --no-video         stills only
   -                  read the spec from standard input
-Writes ~/.learn-code/runs/<slug>/: spec.json, stills/, video.mp4 and, when scenes are narrated, captions.srt.`;
+Writes ~/.learn-code/runs/<slug>/: spec.json, stills/, video.mp4 and, when scenes are narrated, captions.srt and transcript.md.`;
 
 export const KINDS = { hero: 3.2, statement: 3.6, metric: 3.8, list: 4.6, wipe: 0.7, outro: 3.6, concept: null, custom: null };
 const TONES = ['paper', 'ink', 'accent', 'black'];
@@ -128,14 +129,16 @@ export function checkSpec(spec, { repo = null, gh = defaultGh, baseDir = process
         if (c.type === 'code') { const lines = range(`${at} card`, c.file, c.start, c.end, 12); if (lines) out.card = { ...c, lines }; }
         else if (c.type === 'diff') {
           if (needCommit(`${at} card`)) {
-            const base = c.base && tryGit(repo, 'rev-parse', '--verify', '--quiet', `${c.base}^{commit}`)?.trim();
+            const ref = c.base && tryGit(repo, 'rev-parse', '--verify', '--quiet', `${c.base}^{commit}`)?.trim();
             const head = commit;
+            const base = ref && tryGit(repo, 'merge-base', ref, head)?.trim();
             if (!base) err.push(`${at}: the diff card needs "base", a commit or branch to compare the spec commit with`);
             else {
               const ns = tryGit(repo, 'diff', '--numstat', base, head, '--', c.file);
-              const m = ns && /^(\d+)\t(\d+)\t/.exec(ns);
-              if (!m) err.push(`${at}: ${c.file} did not change between ${c.base} and ${spec.commit}`);
-              else out.card = { ...c, added: +m[1], removed: +m[2], range: `${base.slice(0, 7)}..${head.slice(0, 7)}` };
+              const rows = [...(ns || '').matchAll(/^(\d+)\t(\d+)\t/gm)];
+              const sum = column => rows.reduce((total, row) => total + Number(row[column]), 0);
+              if (!rows.length) err.push(`${at}: ${c.file} did not change between ${c.base} and ${spec.commit}`);
+              else out.card = { ...c, added: sum(1), removed: sum(2), range: `${base.slice(0, 7)}..${head.slice(0, 7)}` };
             }
           }
         } else if (c.type === 'clip') {
@@ -306,8 +309,7 @@ export async function motion(argv) {
 
   const checked = checkSpec(spec, { repo: inRepo ? repo : null, baseDir: path.dirname(specFile) });
   if (checked.err.length) throw new UsageError(`the spec fails ${checked.err.length} check(s):\n  - ` + checked.err.join('\n  - '));
-  const slug = v.slug || String(spec.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'motion';
-  const run = path.join(RUNS, slug);
+  const run = runFolder(v.slug || slugify(spec.title));
   for (const sc of checked.scenes) if (sc.card && sc.card.type === 'clip') sc.card = { ...sc.card, ...clipFrames(sc.card) };
   const data = (durations) => ({ title: spec.title, accent: spec.accent, captions: spec.captions, scenes: timeline(checked.scenes, durations) });
 
@@ -328,7 +330,8 @@ export async function motion(argv) {
   const d = data(durations);
   const late = await layoutCheck(d, { page: 'motion/motion.html' });
   if (late.length) throw new UsageError(`with the narration's real timing, the layout fails:\n  - ` + late.join('\n  - '));
-  if (spoken.length) writeCaptions(d, run);
+  for (const file of ['video.mp4', 'transcript.md', 'captions.srt']) fs.rmSync(path.join(run, file), { force: true });
+  if (spoken.length) shareFiles(d, run);
   const stillsDir = path.join(run, 'stills');
   fs.rmSync(stillsDir, { recursive: true, force: true });
   const st = await stills(d, stillsDir, null, { page: 'motion/motion.html' });
@@ -355,23 +358,4 @@ export function clipFrames(c, cacheDir = path.join(CACHE, 'clips')) {
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort();
   const [width, height] = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path.join(dir, files[0])], { encoding: 'utf8' }).trim().split(',').map(Number);
   return { frames: files.map((f) => pathToFileURL(path.join(dir, f)).href), width, height };
-}
-
-function writeCaptions(d, run) {
-  const stamp = (s) => { const ms = Math.round(s * 1000); return `${String(Math.floor(ms / 3600000)).padStart(2, '0')}:${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
-  const cues = [];
-  let t = 0;
-  for (const sc of d.scenes) {
-    if (sc.say) {
-      const ss = sc.say.match(/[^.!?]+[.!?]+["')]*|[^.!?]+$/g) || [sc.say];
-      let acc = 0;
-      for (const s of ss) {
-        const a = t + sc.lead + sc.audio * acc / sc.say.length; acc += s.length;
-        const b = t + sc.lead + sc.audio * acc / sc.say.length;
-        cues.push(`${cues.length + 1}\n${stamp(a)} --> ${stamp(b)}\n${s.trim()}\n`);
-      }
-    }
-    t += sc.dur;
-  }
-  fs.writeFileSync(path.join(run, 'captions.srt'), cues.join('\n'));
 }

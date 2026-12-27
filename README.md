@@ -51,7 +51,7 @@ learn-code-media --repo . --question "Why did retries run five times?" --depth s
 
 For a launch reel, an animated explainer in the style of 3Blue1Brown, or any other kind of video, ask your agent. It writes the scenes as a spec, and `learn-code-media motion spec.json` checks code ranges, diff counts, PRs and the existence of sources for metrics. Verify numeric claims against their sources before sharing. The format is in [packages/media/motion/README.md](packages/media/motion/README.md).
 
-A saved run contains the video, stills, subtitles and a transcript. Subtitle timing is approximate. Review the result before sharing. Use public or approved code for public posts. HTML lessons work offline and omit repository folder paths and personal progress. Their authored explanations and source references remain in the file.
+A full render saves a video and stills. Narrated runs also include subtitles and a transcript. Subtitle timing is approximate. Review the result before sharing. Use public or approved code for public posts. HTML lessons work offline and omit repository folder paths and personal progress. Their authored explanations and source references remain in the file.
 
 ## Share on a GitHub pull request
 

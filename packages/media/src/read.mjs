@@ -1,12 +1,12 @@
 // `learn-code-media learn --mode read`: a reading page. Claude picks the stretches of real code that answer the question and
 // translates every line into plain words; the checks hold each range to the commit; the page shows the code from git,
-// the notes level with their lines, inline checks, a glossary, and who knows each stretch best.
+// the notes level with their lines, inline checks, a glossary.
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './paths.mjs';
 import { DEPTHS, AUDIENCES, noteLine } from './learning.mjs';
 import { openRepo, lineCount } from 'learn-code/repo';
-import { activeKnowers, lineLink } from 'learn-code/who';
+import { lineLink } from 'learn-code/who';
 import { buildPage, openBrowser } from './pages.mjs';
 
 const SECTIONS = { short: [2, 3], glance: [3, 4], standard: [5, 8], deep: [9, 14] };
@@ -36,7 +36,7 @@ function readPrompt(brief, { question, repo, ref, commit }) {
   if (brief.note) lines.push(noteLine(brief.note));
   const [min, max] = SECTIONS[brief.depth];
   return fs.readFileSync(path.join(ROOT, 'prompts', 'read.md'), 'utf8')
-    .replaceAll('{{question}}', question).replaceAll('{{repo}}', repo).replaceAll('{{ref}}', ref).replaceAll('{{commit}}', commit.slice(0, 8))
+    .replaceAll('{{question}}', () => question).replaceAll('{{repo}}', () => repo).replaceAll('{{ref}}', () => ref).replaceAll('{{commit}}', commit.slice(0, 8))
     .replace('{{brief}}', () => lines.join('\n')).replaceAll('{{sections}}', `${min} to ${max}`)
     .replaceAll('{{maxLines}}', String(MAX_LINES)).replaceAll('{{noteLines}}', String(NOTE_LINES));
 }
@@ -88,12 +88,11 @@ function placeRight(options, id) {
   return [...rest.slice(0, at), right, ...rest.slice(at)];
 }
 
-// The page's data: the lesson with each section's real lines, a link to them and the people who know them best.
+// The page's data: the lesson with each section's real lines, a link to them.
 function lessonData(lesson, repo, meta) {
   return { ...meta, ...lesson, sections: lesson.sections.map((s) => {
     const lines = repo.read(s.file).split('\n').slice(s.start - 1, s.end);
-    const people = activeKnowers(repo, { label: `${s.file}:${s.start}-${s.end}`, file: s.file, start: s.start, end: s.end }, { useGh: false }).slice(0, 2).map((p) => p.name);
-    return { ...s, ...(s.check ? { check: { ...s.check, options: placeRight(s.check.options, s.id) } } : {}), lines, people, link: lineLink(repo, `${s.file}:${s.start}-${s.end}`) };
+    return { ...s, ...(s.check ? { check: { ...s.check, options: placeRight(s.check.options, s.id) } } : {}), lines, link: lineLink(repo, `${s.file}:${s.start}-${s.end}`) };
   }) };
 }
 
@@ -126,7 +125,7 @@ export async function readLesson({ run, repoPath, repoName, ref, commit, questio
     save();
   }
   const page = path.join(run, 'page.html');
-  fs.writeFileSync(page, buildPage('read', lessonData(doc.lesson, repo, { repo: repoName, commit: commit.slice(0, 10), question, learner: repo.learner() })));
+  fs.writeFileSync(page, buildPage('read', lessonData(doc.lesson, repo, { repo: repoName, commit: commit.slice(0, 10), question })));
   log(`reading page: ${page}`);
   if (open) openBrowser(page);
   return page;
