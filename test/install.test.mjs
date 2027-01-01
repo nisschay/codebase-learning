@@ -38,3 +38,31 @@ test('every learn-code command the skill names exists and has --help', () => {
   }
 });
 
+
+test('install --force replaces a symlink without deleting its target', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'install link-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const dest = path.join(home, '.claude/skills/learn-code');
+  const source = path.join(home, 'my source');
+  fs.mkdirSync(source);
+  fs.writeFileSync(path.join(source, 'uncommitted'), 'keep');
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.symlinkSync(source, dest);
+  install(['--global', '--force'], { home, log() {} });
+  assert.ok(fs.existsSync(path.join(source, 'uncommitted')));
+  assert.ok(!fs.lstatSync(dest).isSymbolicLink());
+  assert.ok(fs.existsSync(path.join(dest, 'SKILL.md')));
+});
+
+test('doctor identifies an outdated managed skill and reinstall refreshes it', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'install version-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const opts = { home, log() {} };
+  const doctor = () => spawnSync(process.execPath, [path.resolve('packages/core/bin/learn-code.mjs'), 'doctor'],
+    { cwd: home, env: { ...process.env, HOME: home }, encoding: 'utf8' }).stdout;
+  install([], opts);
+  fs.writeFileSync(path.join(home, '.agents/skills/learn-code/.learn-code-managed'), 'old');
+  assert.match(doctor(), /Refresh the skill/);
+  install([], opts);
+  assert.doesNotMatch(doctor(), /Refresh the skill/);
+});

@@ -50,7 +50,6 @@ header h1 { font-size: clamp(30px, 4.4vw, 46px); font-weight: 800; margin: 14px 
 .where { font-size: 14px; color: var(--mute); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
 .where a, .where .file { font: 500 13px/1.4 "JetBrains Mono", monospace; color: var(--blue); text-decoration: none; overflow-wrap: anywhere; }
 .where a:hover { text-decoration: underline; }
-.where .who::before { content: "·"; margin-right: 12px; color: var(--mute); }
 .sec-head code, .check code, .card code, .lede code { font-size: .86em; background: var(--paper2); padding: 1px 5px; border-radius: 5px; }
 .check .opt code { background: color-mix(in srgb, var(--paper2) 70%, transparent); }
 
@@ -132,7 +131,6 @@ footer { margin-top: 36px; font-size: 13.5px; color: var(--mute); }
   .sec-head .num { width: 34px; height: 34px; font-size: 16px; border-radius: 10px; }
   .sec-head h2 { font-size: 22px; }
   .where { flex-direction: column; align-items: flex-start; }
-  .where .who::before { content: none; }
   .lede { font-size: 17px; }
   .facts { gap: 4px 14px; }
   .howto { grid-template-columns: 1fr; }
@@ -186,7 +184,7 @@ store.answers ||= {};
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* a private window: nothing is remembered */ } };
 
 document.title = D.title;
-$('repo').textContent = `${D.repo} · ${D.commit} · for ${D.learner}`;
+$('repo').textContent = `${D.repo} · ${D.commit}`;
 $('title').textContent = D.title;
 $('question').textContent = D.question;
 $('why').textContent = D.why;
@@ -238,8 +236,7 @@ D.sections.forEach((s, i) => {
     for (let l = from; l <= to; l++) { const c = html[l - s.start]; ls.push(`<div class="ln"><span class="no">${l}</span><span class="tx" style="--i:${c.indent}">${c.html}</span></div>`); }
     return `<div class="row" data-k="${k}"><div class="code">${ls.join('')}</div><div class="note"><div class="tx">${rich(n.text)}</div><div class="cover"><span>Your guess, then tap</span></div></div></div>`;
   }).join('');
-  const where = `${s.link ? `<a href="${esc(s.link)}" target="_blank" rel="noopener">${esc(s.file)}:${s.start}-${s.end}</a>` : `<span class="file">${esc(s.file)}:${s.start}-${s.end}</span>`}` +
-    (s.people.length ? `<span class="who">ask ${s.people.map(esc).join(' or ')}</span>` : '');
+  const where = s.link ? `<a href="${esc(s.link)}" target="_blank" rel="noopener">${esc(s.file)}:${s.start}-${s.end}</a>` : `<span class="file">${esc(s.file)}:${s.start}-${s.end}</span>`;
   let check = '';
   if (s.check) {
     check = `<div class="check" data-sec="${esc(s.id)}"><div class="kicker">Check yourself</div><p class="q">${rich(s.check.q)}</p><div class="opts">` +

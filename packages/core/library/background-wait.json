@@ -5,7 +5,7 @@
   ],
   "steps": [
     {
-      "question": "The service reports an unmatched task. Which error should the tool caller see?",
+      "question": "The service reports an unmatched task. Which error does the handler return to the caller?",
       "explanation": "The handler translates that reason into the public task not found error.",
       "principle": "A boundary can translate internal errors into a stable public contract.",
       "receipts": [

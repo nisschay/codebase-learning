@@ -2,6 +2,7 @@
 <html><head><meta charset="utf-8">
 <link href="../player/fonts/fonts.css" rel="stylesheet">
 <script src="../player/highlight.js"></script>
+<script src="../player/captions.js"></script>
 <style>
 /* Motion videos: a launch reel (bold type, counters, cards) and a concept animation (shapes, math and motion on a dark
    canvas, in the manner of a 3Blue1Brown video). Like the explainer player, every frame is a pure function of time:
@@ -521,8 +522,7 @@ window.init = (data) => {
     o.el = el;
     o.draw = sc.kind === 'concept' ? concept(el, o) : sc.kind === 'custom' ? custom(el, o) : L[sc.kind](el, o);
     el.style.display = 'none';
-    const split = (text) => { const ss = text.match(/[^.!?]+[.!?]+["')]*|[^.!?]+$/g) || [text]; let acc = 0; return ss.map(s => { const c = { text: s.trim(), from: acc / text.length }; acc += s.length; return c; }); };
-    o.cues = o.say && V.captions !== false ? split(o.say) : [];
+    o.cues = o.say && V.captions !== false ? window.captionCues(o.say) : [];
     return o;
   });
   return at;

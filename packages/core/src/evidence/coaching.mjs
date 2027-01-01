@@ -31,7 +31,8 @@ export function diagnosis(data) {
   for (const history of groups(data)) {
     const last = history.at(-1);
     const counts = ['missed', 'assisted', 'independent'].map(o => history.filter(a => a.outcome === o).length + ' ' + o);
-    lines.push(`- ${last.principle} | ${history.length} attempt${history.length === 1 ? '' : 's'} | ${counts.join(', ')}`,
+    const distinct = new Set(history.map(a => a.task.toLowerCase())).size;
+    lines.push(`- ${last.principle} | ${history.length} attempt${history.length === 1 ? '' : 's'} | ${counts.join(', ')} | ${distinct} distinct task labels`,
       `  Latest ${last.date} at ${last.commit.slice(0, 10)} | ${last.task} (${last.outcome})`);
   }
   return lines.join('\n');
@@ -59,8 +60,8 @@ function schedule(history) {
     const repeated = seen.has(task.toLowerCase());
     seen.add(task.toLowerCase());
     if (outcome !== 'independent') interval = outcome === 'missed' ? 1 : 3;
+    else if (due && date < due) continue;
     else if (interval < 7) interval = 7;
-    else if (date < due) continue;
     else if (!repeated) interval = interval === 7 ? 14 : 30;
     const day = new Date(date + 'T00:00:00Z');
     day.setUTCDate(day.getUTCDate() + interval);
@@ -81,12 +82,21 @@ export function reviews(data, today) {
 
 export function recommend(data, principle, commit, today) {
   if (principle !== undefined && !topics.has(principle)) throw new UsageError('Choose a principle from learn-code curriculum.');
-  const selected = principle ?? queue(data)[0]?.principle;
+  const upcoming = queue(data);
+  const first = upcoming[0];
+  if (!principle && first && first.due > today) {
+    const tried = new Set(upcoming.map(item => item.principle));
+    const next = [...topics.keys()].find(id => !tried.has(id));
+    return 'Nothing is due. Next review - ' + first.principle + ' on ' + first.due + ' (UTC).' +
+      (next ? '\nOptional new topic - learn-code curriculum ' + next : '');
+  }
+  const selected = principle ?? first?.principle;
   const history = (data.attempts || []).filter(a => a.principle === selected);
   const last = history.at(-1);
+  const due = upcoming.find(item => item.principle === selected)?.due;
   return [selected && 'Practice - ' + topics.get(selected).title,
-    last && 'Review ' + timing(schedule(history).due, today),
+    last && 'Review ' + timing(due, today),
     last && 'Last report - ' + last.outcome + ' on ' + last.date,
     last && last.commit !== commit && 'Revision changed. Recheck the behavior and tests before reusing this example.',
-    guidance(history, topics.get(selected))].filter(Boolean).join('\n');
+    due && due <= today ? 'Ask for one prediction from memory on a new input. Wait before offering hints.' : guidance(history, topics.get(selected))].filter(Boolean).join('\n');
 }

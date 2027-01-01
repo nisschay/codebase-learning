@@ -118,6 +118,8 @@ test('a concept scene draws shapes, math, arrays, charts and code from the commi
   await page.addStyleTag({ url: import.meta.resolve('katex/dist/katex.min.css') });
   await page.addScriptTag({ url: import.meta.resolve('katex/dist/katex.min.js') });
   assert.ok(await page.evaluate(() => window.fontsReady()));
+  assert.deepEqual(await page.evaluate(() => window.captionCues('It waits 3.5 seconds. Read app.js.').map(c => c.text)),
+    ['It waits 3.5 seconds.', 'Read app.js.']);
   await page.evaluate((d) => window.init(d), data);
   const at = (time) => page.evaluate((x) => {
     window.renderAt(x);
@@ -191,4 +193,11 @@ test('clip frames are cut from the video once, at 30 per second, and reused', { 
   fs.rmSync(fileURLToPath(a.frames[0]));
   // A second call trusts the finished cache rather than cutting again.
   assert.equal(clipFrames({ file, from: 0.5, to: 1.5 }, cache).frames.length, 29);
+});
+
+test('the shipped launch example works without a repository or a GitHub login', async () => {
+  const spec = JSON.parse(fs.readFileSync(new URL('../packages/media/motion/examples/launch-learn-code.json', import.meta.url)));
+  const checked = checkSpec(spec, { repo: null });
+  assert.deepEqual(checked.err, []);
+  assert.deepEqual(await layoutCheck({ ...spec, scenes: timeline(checked.scenes) }, PAGE), []);
 });

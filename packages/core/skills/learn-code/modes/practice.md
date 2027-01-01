@@ -16,10 +16,9 @@ Without the CLI, use a separate temporary export of the parent with only the sel
 
 Run learn-code practice list to see the shipped library, show <id> for a symptom and setup, then start <id> --repo <clone> to create the verified exercise. Never reveal the implementation before the learner tries.
 
-
 Use a trusted local clone, or offer to fetch the requested public repository separately. Keep private code out of public exercises. A verified starting point is jd/tenacity PR 645 in a clone with its Python test dependencies. From that clone run:
 
-    learn-code drill replay "python -m pytest -q tests/test_tenacity.py::TestEnabled --junitxml=result.xml" --fix 26f719dc73d3c5612b9c1b8d18a7883837790ad8 --test-file tests/test_tenacity.py
+    learn-code practice start retries-off --repo .
 
 Start with the symptom: a failing function runs repeatedly despite retries being disabled. After the synchronous checks pass, ask which other caller depends on the guarantee. Let them find it. Offer `learn-code practice start retries-off-async --repo .` in a fresh copy before revealing the full historical diff, which includes both repairs. Compare the number of invocations and the caller's exception. A passing check covers only its selected tests. Never reveal just to save progress. For another repository, find and verify its own historical case as above.
 

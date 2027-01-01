@@ -185,8 +185,9 @@ function whoKnows(repo, { prefix, recent, useGh, files, isCopied }) {
     if (d.commits >= 10 && n / d.commits >= 0.75 && sizes.has(d.area) && !warnings.some((w) => w.includes(`\`${d.area}\``))) warnings.push(`- \`${d.area}\`: ${name} wrote ${Math.round((100 * n) / d.commits)}% of its history (${d.commits} commits).`);
   }
   const everyone = new Set(recent.map((c) => c.author));
-  if (everyone.size === 1) out.push('', `**Knowledge held by one person**: only ${[...everyone][0]} committed in the last year, so every area depends on them.`);
-  else if (warnings.length) out.push('', '**Knowledge held by one person** (if they are away, nobody else has recent history here):', ...warnings.slice(0, 10), more(10, warnings.length, 'areas'));
+  if (repo.shallowWarning) out.push('', repo.shallowWarning);
+  else if (everyone.size === 1) out.push('', `Only ${[...everyone][0]} committed in the last year.`);
+  else if (warnings.length) out.push('', '**Areas with one recent author**', ...warnings.slice(0, 10), more(10, warnings.length, 'areas'));
   if (ghNote) out.push('', ghNote);
   return out;
 }

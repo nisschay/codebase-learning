@@ -2,6 +2,7 @@
 <html><head><meta charset="utf-8">
 <link href="fonts/fonts.css" rel="stylesheet">
 <script src="highlight.js"></script>
+<script src="captions.js"></script>
 <style>
 /* Transit map: the request is a train, files are stations, anything travelling back is a second line.
    Everything is a pure function of time: init(storyboard) once, then renderAt(t) per frame. */
@@ -468,8 +469,7 @@ window.init = (data) => {
     // Visuals rewrite their box, so the plain-words card goes in afterwards.
     if (!card && o.aside) el.querySelector('.box').insertAdjacentHTML('beforeend', '<div class="side v-aside"><div class="card-label">In plain words</div><div class="big">' + esc(o.aside) + '</div></div>');
     // Captions: sentences of `say` across the spoken part, a gap while the viewer thinks, then the reveal.
-    const split = (text, a, b) => { const ss = text.match(/[^.!?]+[.!?]+["')]*|[^.!?]+$/g) || [text]; let acc = 0; return ss.map(s => { const c = {text: s.trim(), from: a + (b - a) * acc / text.length}; acc += s.length; return c; }); };
-    const cues = o.reveal ? [...split(o.say, 0, o.sayEnd), {text: '', from: o.sayEnd}, ...split(o.reveal, o.revealAt, 1)] : split(o.say, 0, 1);
+    const cues = o.reveal ? [...window.captionCues(o.say, 0, o.sayEnd), {text: '', from: o.sayEnd}, ...window.captionCues(o.reveal, o.revealAt, 1)] : window.captionCues(o.say, 0, 1);
     Object.assign(o, {el, card, draw, cues, aside: el.querySelector('.v-aside'), lines: card ? [...card.querySelectorAll('.ln')] : [], cut: card ? [...card.querySelectorAll('.ln.del')] : []});
   });
   if (LOOK === 'example') buildStack();

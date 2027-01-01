@@ -82,7 +82,7 @@ test('replay a real fix with its regression test and allow an independent soluti
   assert.match(done, /d1.*checks passed.*answer shown.*2 hints/);
   assert.equal(done.match(/\bd1\b/g).length, 1);
   r.ok('progress', 'note', 'Try limits next');
-  assert.match(r.ok('progress', 'revisit'), /Try limits next[\s\S]*d1/);
+  assert.match(r.ok('progress', 'revisit', '--show-notes'), /d1[\s\S]*Try limits next/);
   assert.match(r.ok('progress'), /d1/);
   r.ok('drill', 'clean', 'd1');
   assert.ok(!fs.existsSync(dir));
@@ -104,4 +104,59 @@ test('personal setup and Markdown notes leave the project and global instruction
   assert.match(notes, /Retries count the first call\.[\s\S]*Next: test a timeout\./);
   assert.match(notes, /\.md/);
   assert.equal(r.git('status', '--porcelain'), '');
+});
+
+test('working snapshots identify omitted files without printing their contents', t => {
+  const r = project(t, { '.gitignore': 'secret\n' });
+  for (const name of ['secret', 'new.sh', 'intent.sh']) fs.writeFileSync(path.join(r.dir, name), 'sensitive value');
+  r.git('add', '-N', 'intent.sh');
+  for (const args of [['review'], ['review', '--predict'], ['trace', 'true', '--working']]) {
+    const result = r.call(...args);
+    assert.match(result.err, /new\.sh/);
+    assert.match(result.err, /intent\.sh/);
+    assert.doesNotMatch(result.err + result.out, /secret|sensitive value/);
+  }
+  assert.doesNotMatch(r.call('review', '--include', 'new.sh').err, /new\.sh/);
+  assert.doesNotMatch(r.call('review', '--staged').err, /new\.sh/);
+  assert.equal(r.call('review', '--ref').code, 2);
+});
+
+test('branch selection handles local commits, a stale local tip and divergence', t => {
+  const r = project(t, { a: 'a' });
+  const [base] = r.shas;
+  const local = r.commit({ files: { a: 'b' } });
+  r.git('update-ref', 'refs/remotes/origin/main', base);
+  assert.ok(r.ok('review', '--ref', 'main').includes(local));
+  r.git('branch', 'old', base);
+  r.git('update-ref', 'refs/remotes/origin/old', local);
+  assert.ok(r.ok('review', '--ref', 'old').includes(local));
+  r.git('checkout', '-q', 'old');
+  r.commit({ files: { a: 'c' } });
+  assert.equal(r.call('review', '--ref', 'old').code, 2);
+});
+
+test('learners whose names share a filename slug have separate notes and assessments', t => {
+  const r = project(t, { 'run.sh': 'true' });
+  for (const [a, b] of [['小安', 'नमन'], ['Alex Kim', 'alex-kim']]) {
+    r.ok('progress', 'note', 'Personal takeaway', '--learner', a);
+    r.ok('progress', 'assess', 'state', '--task', 'restart', '--outcome', 'assisted', '--learner', a);
+    assert.match(r.ok('progress', 'revisit', '--show-notes', '--learner', a), /Personal takeaway/);
+    assert.match(r.ok('progress', 'revisit', '--show-notes', '--learner', b), /No saved learning/);
+    assert.doesNotMatch(r.ok('progress', 'diagnose', '--learner', b), /restart/);
+  }
+});
+
+test('existing progress stays readable for its named owner and damaged records survive', t => {
+  const r = project(t, { 'run.sh': 'true' });
+  const dir = path.join(r.home, '.learn-code', 'progress', 'sample-' + r.shas[0].slice(0, 12));
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'alex-kim.json');
+  fs.writeFileSync(file, JSON.stringify({ learner: 'Alex Kim', sessions: [] }));
+  fs.writeFileSync(path.join(dir, 'alex-kim.md'), 'Existing takeaway');
+  assert.match(r.ok('progress', '--learner', 'Alex Kim'), /Existing takeaway/);
+  assert.doesNotMatch(r.ok('progress', '--learner', 'Alex-Kim'), /Existing takeaway/);
+  fs.writeFileSync(file, '{');
+  const result = r.call('progress', 'assess', 'state', '--task', 'restart', '--outcome', 'assisted', '--learner', 'Alex Kim');
+  assert.equal(result.code, 2);
+  assert.equal(fs.readFileSync(file, 'utf8'), '{');
 });

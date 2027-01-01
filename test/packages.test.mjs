@@ -11,10 +11,13 @@ test('packed core works alone; packed media renders using only shipped assets an
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'learn code packages-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const workspace = path.resolve(import.meta.dirname, '..');
-  // Exercise a fresh consumer install, without relying on this machine's registry metadata.
+  // Install into a new consumer every time. CI also checks an empty registry cache.
   const npm = (args, cwd) => execFileSync('npm', args, {
     cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, npm_config_cache: path.join(tmp, 'npm-cache') },
+    timeout: 180_000,
+    env: process.env.CI
+      ? { ...process.env, npm_config_cache: path.join(tmp, 'npm-cache') }
+      : { ...process.env, npm_config_prefer_offline: 'true' },
   });
   const packs = JSON.parse(npm(['pack', '--workspace', 'learn-code', '--workspace', 'learn-code-media', '--pack-destination', tmp, '--json'], workspace));
   const dir = path.join(tmp, 'consumer');

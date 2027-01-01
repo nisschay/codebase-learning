@@ -5,9 +5,10 @@
 // A source returns { kind, dir, trees, parents, tags, top, label, slug, question, intro, vars }; trees map a folder to a
 // commit; parents say what each folder is compared with to highlight added lines.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { resolveCommit, assertRef } from 'learn-code/git';
+import { checkoutFiles as extract, resolveCommit, assertRef } from 'learn-code/git';
 
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { encoding: 'utf8', maxBuffer: 256 << 20, ...opts }).trim();
 const gitIn = (repo) => (...a) => run('git', ['-C', repo, ...a]);
@@ -15,19 +16,16 @@ const short = (sha) => sha.slice(0, 10);
 const day = (repo, sha) => gitIn(repo)('show', '-s', '--format=%ad', '--date=short', sha);
 const TRUNK = ['main', 'master', 'release', 'develop', 'staging'];
 
-// The files of one commit (all, or only `files`) into dir/sub.
-function extract(repo, commit, dest, files) {
-  fs.mkdirSync(dest, { recursive: true });
-  if (files && !files.length) return;
-  const tar = execFileSync('git', ['-C', repo, 'archive', commit, ...(files ? ['--', ...files] : [])], { maxBuffer: 1 << 30 });
-  execFileSync('tar', ['-x', '-C', dest], { input: tar });
-}
-const changed = (repo, from, to, filter, paths = []) => gitIn(repo)('diff', '--name-only', `--diff-filter=${filter}`, from, to, '--', ...paths).split('\n').filter(Boolean);
+const changed = (repo, from, to, filter) => execFileSync('git',
+  ['-C', repo, 'diff', '--no-renames', '--name-only', '-z', `--diff-filter=${filter}`, from, to, '--'],
+  { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\0').filter(Boolean);
 const stat = (repo, from, to, paths = []) => execFileSync('git', ['-C', repo, 'diff', '--stat=120', from, to, '--', ...paths], { encoding: 'utf8', maxBuffer: 64 << 20 }).replace(/\n$/, '');
-// Build a workspace once; it is keyed by the commits it shows, so a cached one is always right.
-function workspace(dir, guide, build) {
-  if (!fs.existsSync(path.join(dir, guide))) { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); build(); }
-  return dir;
+const digest = data => createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0, 20);
+function workspace(dir, guide, build, fresh) {
+  if (!fresh && fs.existsSync(path.join(dir, guide))) return;
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  build();
 }
 const prView = (repo, n, fields = 'number,title,state,author,createdAt,mergedAt,baseRefName,headRefName,headRefOid,additions,deletions,url,body') => {
   try { return JSON.parse(run('gh', ['pr', 'view', String(n), '--json', fields], { cwd: repo })); } catch { return null; }
@@ -68,7 +66,7 @@ export function stackOf(repo, number) {
 }
 
 // Lay out a stack in `dir` (base/, pr-N/, diffs/, PRS.md); repo/ is added by the caller's choice of top.
-function layoutStack(repo, chain, dir) {
+function layoutStack(repo, chain) {
   const git = gitIn(repo);
   const resolves = (ref) => { try { git('rev-parse', '--verify', '--quiet', `${ref}^{commit}`); return true; } catch { return false; } };
   // Fetched only when missing, so a stack already seen works offline and makes no network call.
@@ -85,7 +83,7 @@ function layoutStack(repo, chain, dir) {
   const top = heads.at(-1);
   const trees = { base, repo: top }, treeParents = {}, tags = { base: 'before', repo: 'unchanged' };
   chain.forEach((p, i) => { trees['pr-' + p.number] = heads[i]; treeParents['pr-' + p.number] = parents[i]; tags['pr-' + p.number] = '#' + p.number; });
-  const build = () => {
+  const build = dir => {
     extract(repo, top, path.join(dir, 'repo'));
     extract(repo, base, path.join(dir, 'base'), changed(repo, base, top, 'MD'));
     fs.mkdirSync(path.join(dir, 'diffs'), { recursive: true });
@@ -106,13 +104,14 @@ function layoutStack(repo, chain, dir) {
   return { trees, parents: treeParents, tags, top, base, build };
 }
 
-export function prSource(repo, chain, cacheDir) {
-  const dir = path.join(cacheDir, `pr-${chain.map((p) => p.number).join('-')}-${chain.at(-1).headRefOid.slice(0, 10)}`);
-  const s = layoutStack(repo, chain, dir);
-  workspace(dir, 'PRS.md', s.build);
+export function prSource(repo, chain, cacheDir, fresh = false) {
+  const s = layoutStack(repo, chain);
+  const key = digest([chain, s.trees, s.parents]);
+  const dir = path.join(cacheDir, 'pr-' + key);
+  workspace(dir, 'PRS.md', () => s.build(dir), fresh);
   const n = chain.length, list = chain.map((p) => '#' + p.number);
   return {
-    kind: 'pr', dir, trees: s.trees, parents: s.parents, tags: s.tags, top: s.top,
+    kind: 'pr', dir, key, trees: s.trees, parents: s.parents, tags: s.tags, top: s.top,
     label: 'pull request' + (n > 1 ? 's ' : ' ') + list.join(' → '), slug: ['pr', ...chain.map((p) => p.number)].join('-'),
     question: n > 1 ? `What does this stack of ${n} pull requests change, why, and how do the pieces work together?` : 'What does this pull request change, why, and how does it work?',
     style: 'Pull request walkthrough', intro: 'pr-intro.md',
@@ -123,7 +122,7 @@ export function prSource(repo, chain, cacheDir) {
 
 // ---------- what changed between two points ----------
 // `spec` is "7d" (the last 7 days of `ref`), "<from>..<to>", or "<from>" (up to `ref`).
-export function changesSource(repo, ref, spec, cacheDir) {
+export function changesSource(repo, ref, spec, cacheDir, fresh = false) {
   const git = gitIn(repo);
   const tip = resolveCommit(repo, ref);
   if (!tip) throw new Error(`can't resolve ${ref}`);
@@ -138,37 +137,46 @@ export function changesSource(repo, ref, spec, cacheDir) {
     if (!from || !to) throw new Error(`can't resolve ${spec}`);
     span = `${a} to ${b || ref}`;
   }
-  if (!from || from === to) throw new Error(`nothing changed in ${spec}`);
-  const dir = path.join(cacheDir, `changes-${short(from)}-${short(to)}`);
-  const steps = git('log', '--first-parent', '--format=%H%x09%ad%x09%an%x09%s', '--date=short', `${from}..${to}`).split('\n').filter(Boolean).map((l) => {
+  if (from === to) throw new Error(`nothing changed in ${spec}`);
+  const fromStart = !from;
+  if (fromStart) {
+    if (git('rev-parse', '--is-shallow-repository') === 'true') throw new Error('History is incomplete. Fetch earlier commits before comparing dates.');
+    from = execFileSync('git', ['-C', repo, 'mktree'], { input: '', encoding: 'utf8' }).trim();
+  }
+  const start = fromStart ? 'the empty tree' : day(repo, from);
+  const steps = git('log', '--first-parent', '--format=%H%x09%ad%x09%an%x09%s', '--date=short', fromStart ? to : `${from}..${to}`).split('\n').filter(Boolean).map((l) => {
     const [sha, date, author, subject] = l.split('\t');
     return { sha, date, author, subject };
   });
+  const numbers = [...new Set(steps.flatMap(st => prNumbers(st.subject)))].slice(0, 40);
+  const prs = new Map(numbers.map(n => [n, prView(repo, n, 'number,title,body,author')]));
+  const key = digest([from, to, span, [...prs]]);
+  const dir = path.join(cacheDir, 'changes-' + key);
   workspace(dir, 'CHANGES.md', () => {
     extract(repo, to, path.join(dir, 'repo'));
     extract(repo, to, path.join(dir, 'head'), changed(repo, from, to, 'AMR'));
     extract(repo, from, path.join(dir, 'base'), changed(repo, from, to, 'MD'));
     fs.mkdirSync(path.join(dir, 'diffs'), { recursive: true });
-    const md = [`# What changed: ${span}\n`, `From commit ${short(from)} (${day(repo, from)}) to ${short(to)} (${day(repo, to)}), ${steps.length} change${steps.length === 1 ? '' : 's'} landed, oldest first.\n`,
+    const md = [`# What changed: ${span}\n`, `From ${start} (${short(from)}) to ${short(to)} (${day(repo, to)}), ${steps.length} change${steps.length === 1 ? '' : 's'} landed, oldest first.\n`,
       'Overall:\n```\n' + stat(repo, from, to) + '\n```\n'];
     const seen = new Set();
     for (const st of [...steps].reverse()) {
       const file = `${st.date}-${st.sha.slice(0, 7)}.diff`;
-      fs.writeFileSync(path.join(dir, 'diffs', file), git('diff', '--no-color', st.sha + '^1', st.sha) + '\n');
+      fs.writeFileSync(path.join(dir, 'diffs', file), git('diff-tree', '--root', '--first-parent', '-m', '-p', '--no-color', '--no-commit-id', st.sha) + '\n');
       md.push(`## ${st.date} ${st.subject}\n`, `- ${st.author}, commit ${st.sha.slice(0, 10)}; diff in \`diffs/${file}\``);
       for (const n of prNumbers(st.subject)) {
         if (seen.has(n) || seen.size >= 40) continue;
         seen.add(n);
-        const p = prView(repo, n, 'number,title,body,author');
+        const p = prs.get(n);
         if (p) md.push(`- Pull request #${n} "${p.title}" by ${p.author.login}:\n\n${clip((p.body || '(no description)').replace(/\r/g, ''), 2500)}\n`);
       }
       md.push('');
     }
     fs.writeFileSync(path.join(dir, 'CHANGES.md'), md.join('\n'));
-  });
+  }, fresh);
   return {
-    kind: 'changes', dir, trees: { base: from, head: to, repo: to }, parents: { head: from }, tags: { base: 'before', head: 'now', repo: 'unchanged' }, top: to,
-    label: `changes ${day(repo, from)} → ${day(repo, to)}`, slug: `changes-${short(from).slice(0, 7)}-${short(to).slice(0, 7)}`,
+    kind: 'changes', dir, key, trees: { base: from, head: to, repo: to }, parents: { head: from }, tags: { base: 'before', head: 'now', repo: 'unchanged' }, top: to,
+    label: `changes ${start} → ${day(repo, to)}`, slug: `changes-${short(from).slice(0, 7)}-${short(to).slice(0, 7)}`,
     question: `What changed in ${span}, and what does each change mean for the people who use or work on this code?`,
     style: 'What changed', intro: 'changes-intro.md', vars: { span, count: String(steps.length) },
   };

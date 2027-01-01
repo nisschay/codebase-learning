@@ -16,6 +16,6 @@ When the learner explicitly asks to record an assessment, use `learn-code progre
 
 ## Recall after a delay
 
-For revision read `learn-code progress revisit`. Prioritize explicit requests, then the earliest due topic. If nothing is due, say when the next review is scheduled and offer optional practice. Recheck changed revisions and choose a new problem. Ask one question without naming the principle, showing a prior answer or revealing a fix. Wait. If the learner asks for a direct explanation, give it immediately.
+For revision read `learn-code progress revisit`. When asked to use saved notes, read `learn-code progress revisit --show-notes` privately. Prioritize explicit requests, then the earliest due topic. If nothing is due, say when the next review is scheduled and offer optional practice. Recheck changed revisions and choose a new problem. Ask one question without naming the principle, showing a prior answer or revealing a fix. Wait. If the learner asks for a direct explanation, give it immediately.
 
 Without the CLI use the same sequence in chat. Never claim a record was saved or a date scheduled without confirmation from the tool.

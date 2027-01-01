@@ -5,7 +5,8 @@ import { spawn } from 'node:child_process';
 // `run` lets it also run commands matching those Bash patterns (the run styles: learn-code trace and why), with `env`.
 export function runClaude(prompt, { schema, resume, model, budget = '10', cwd, run = [], env = {}, log = () => {} }) {
   const args = ['-p', prompt, '--output-format', 'json', '--json-schema', schema, '--model', model,
-    '--tools', run.length ? 'Read,Grep,Glob,Bash' : 'Read,Grep,Glob', '--allowed-tools', ['Read', 'Grep', 'Glob', ...run.map((r) => `Bash(${r})`)].join(','), '--max-budget-usd', String(budget),
+    '--tools', run.length ? 'Read,Grep,Glob,Bash' : 'Read,Grep,Glob', '--permission-mode', 'dontAsk',
+    '--allowed-tools', ['Read(./**)', 'Grep(./**)', 'Glob(./**)', ...run.map((r) => `Bash(${r})`)].join(','), '--max-budget-usd', String(budget),
     // No MCP servers, settings, hooks or slash commands from the machine: only the code in `cwd`.
     '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands'];
   if (resume) args.push('--resume', resume);

@@ -21,14 +21,14 @@ export function reviewCommand(argv) {
     return console.log([
       '# Predict the impact', 'Base commit: ' + base.commit, 'Reviewed commit: ' + selected.commit,
       ...[...changed].map(f => '- ' + f),
-      changed.size ? 'Which caller could observe a different result? Predict a failure and name a test that would catch it.' : 'No changes between these versions.',
+      changed.size ? 'Which caller could observe a different result? Predict a failure and name a test that would catch it.' : 'No differences in the selected files.',
       'Reveal this snapshot: learn-code review --ref ' + selected.commit + ' --base ' + base.commit + repoOption(head),
     ].join('\n'));
   }
   const diff = head.git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', base.commit, selected.commit, '--');
   console.log([
     '# Review this change', '', 'Base commit: ' + base.commit, 'Reviewed commit: ' + selected.commit,
-    'Version: ' + selected.ref, '', diff ? diff : 'No changes between these versions.',
+    'Version: ' + selected.ref, '', diff ? diff : 'No differences in the selected files.',
     '', 'The agent should trace the changed behavior, callers and tests. Ask one prediction about the most consequential failure before explaining it. Check the same test on both commits with learn-code trace --ref <SHA>. Separate observed results, inspection and uncertainty. A correct prediction does not prove the change is safe.',
   ].join('\n'));
 }

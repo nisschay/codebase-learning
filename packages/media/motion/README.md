@@ -117,7 +117,7 @@ Each video is saved in `~/.learn-code/runs/<slug>/`, which contains:
 
 ## Examples
 
-- [examples/launch-learn-code.json](examples/launch-learn-code.json): a 27-second launch reel for learn-code, checked against this repository.
+- [examples/launch-learn-code.json](examples/launch-learn-code.json): a self-contained launch example with a debugging exercise.
 - [examples/concept-tenacity-backoff.json](examples/concept-tenacity-backoff.json): a 34-second narrated concept animation of tenacity's `wait_exponential`, checked against [jd/tenacity](https://github.com/jd/tenacity) at the commit it names.
 
 ## From a lesson

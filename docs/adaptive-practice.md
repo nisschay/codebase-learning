@@ -17,19 +17,6 @@ learn-code progress next --principle concurrency
 
 The curriculum offers an investigation, a tradeoff and a follow-up for each topic. The agent finds a matching path in your checkout. The CLI does not inspect source to infer how your project works.
 
-| Topic | What to investigate |
-| --- | --- |
-| state | Which writer owns the value after a restart? |
-| abstraction | Which observable guarantees survive a change of implementation? |
-| separation | Which rules must hold at every entry point? |
-| dependencies | Can the caller handle a provider failure? |
-| concurrency | Who can still write after cancellation? |
-| retries | Can a second delivery duplicate a durable effect? |
-| errors | Which failure reaches the caller if cleanup also fails? |
-| caching | Can an old response refill an invalidated cache? |
-| performance | Does doubling input double the work? |
-| testing | Which change would make the test fail? |
-
 ## Record a result and come back
 
 You control what gets saved. Give the same problem the same short label each time. Leave code, secrets and answers out. The agent records an assessment only when asked. Drill checks and reveals retain their existing separate history.
@@ -48,7 +35,7 @@ learn-code progress next
 
 Two different tasks in a run of independent outcomes lead to a contribution invitation. Revision uses a separate rule. A new independent task on or after the due date extends a seven-day interval to 14 days, then to 30 days. Early repetitions cannot advance that interval. A miss or assisted result shortens it again. These are scheduling defaults, not measures of aptitude.
 
-The queue is local. It sends no notifications. Dates use UTC. Use `--date YYYY-MM-DD` to enter an earlier attempt in chronological order for its topic. The recorded revision is the checkout at entry time. If the revision changes, verify the current code before reusing an example. The CLI trusts the label and outcome. It cannot determine whether two descriptions represent different tasks or whether help was given.
+Recall hides notes until you run `learn-code progress revisit --show-notes`. A due review takes priority over the contribution invitation. The queue is local. It sends no notifications. Dates use UTC. Use `--date YYYY-MM-DD` to enter an earlier attempt in chronological order for its topic. The recorded revision is the checkout at entry time. If the revision changes, verify the current code before reusing an example. The CLI trusts the label and outcome. It cannot determine whether two descriptions represent different tasks or whether help was given.
 
 ## Make an independent contribution
 
@@ -62,7 +49,7 @@ learn-code contribute "sh tests/reverse.sh" --failure "FAIL stale response" \
   --regression "sh tests/single.sh"
 ```
 
-1. On HEAD with only the selected test changes, require exit 1 and the literal failure text.
+1. On HEAD with only the selected test changes, require a failure status from 1 through 125 and the literal failure text.
 2. On clean HEAD, require the separate regression command to pass.
 3. On the working snapshot, require both commands to pass in separate fresh copies.
 

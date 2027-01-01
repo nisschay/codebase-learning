@@ -14,6 +14,7 @@ export async function finish(run, sb, repo, { video = true, open = false, log = 
   const narration = path.join(run, 'narration');
   const durations = narrate(sb, narration, path.join(CACHE, 'voice'), 1, log);
   const data = prepare(sb, repo, durations, loadRuns(path.join(run, 'traces')));
+  fs.rmSync(path.join(run, 'explainer.mp4'), { force: true });
   shareFiles(data, run);
   const stillsDir = path.join(run, 'stills');
   fs.rmSync(stillsDir, { recursive: true, force: true });

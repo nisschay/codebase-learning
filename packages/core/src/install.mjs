@@ -13,6 +13,7 @@ import { UsageError } from './errors.mjs';
 
 const SKILLS = ['learn-code'];
 const MANAGED = '.learn-code-managed'; // written into each copied skill, so only our own copies are ever replaced
+export const skillVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'))).version;
 const MARK = '<!-- learn-code:start';
 const START = MARK + ' (managed by `learn-code install`; edits inside are replaced) -->';
 const END = '<!-- learn-code:end -->';
@@ -49,13 +50,17 @@ function copySkills(dirs, { force, log }) {
       // A skills folder, or a skill folder, that links to one already written in this run is left as it is.
       const real = fs.existsSync(to) ? fs.realpathSync(to) : path.join(fs.realpathSync(dir), name);
       if (written.has(real)) { log(`  ${to} is the same folder as one above; skipped`); continue; }
-      if (fs.existsSync(to) && !fs.existsSync(path.join(to, MANAGED)) && !force) {
+      const source = fs.realpathSync(path.join(ROOT, 'skills', name));
+      const entry = fs.lstatSync(to, { throwIfNoEntry: false });
+      const target = path.join(fs.realpathSync(dir), name);
+      if (source === target || source.startsWith(target + path.sep)) throw new UsageError('Cannot replace the skill source.');
+      if (entry && !fs.existsSync(path.join(to, MANAGED)) && !force) {
         throw new UsageError(`${to} already exists and was not installed by learn-code; move it away or pass --force to replace it`);
       }
-      fs.rmSync(real, { recursive: true, force: true });
-      fs.cpSync(path.join(ROOT, 'skills', name), real, { recursive: true });
-      fs.writeFileSync(path.join(real, MANAGED), 'Installed by `learn-code install`; running it again replaces this folder.\n');
-      written.add(real);
+      fs.rmSync(to, { recursive: true, force: true });
+      fs.cpSync(source, to, { recursive: true });
+      fs.writeFileSync(path.join(to, MANAGED), skillVersion + '\n');
+      written.add(target);
       log(`  ${name} -> ${to}`);
     }
   }

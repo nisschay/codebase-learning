@@ -30,6 +30,11 @@ export class Repo {
     this._cache = new Map();
   }
 
+  get shallowWarning() {
+    return this.memo('shallow', () => this.git('rev-parse', '--is-shallow-repository') === 'true'
+      ? 'Shallow clone. Earlier history is missing and authorship may be incomplete. Use git fetch --unshallow for full history.' : '');
+  }
+
   // Throws with git's own message; use gitOk when failure is an answer.
   git(...args) {
     try { return execFileSync('git', ['-C', this.root, ...args], { encoding: 'utf8', maxBuffer: BIG, stdio: ['ignore', 'pipe', 'pipe'] }).replace(/\n$/, ''); } catch (e) {

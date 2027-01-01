@@ -4,7 +4,9 @@ Ask which local repositories belong to the feature when their paths are unknown.
 
 In Teach, ask one prediction at each meaningful boundary and wait. After the answer, show the relevant source links, check the prediction and ask what a timeout or duplicate would do. In Explain, give the path directly. Do not claim a distributed run from two isolated unit tests.
 
-For a resumable lesson, author a JSON plan in the personal learning folder. Never include secrets. Use this shape.
+For existing examples, the learn-code package ships `library/retry-budget.json` (Tenacity) and `library/background-wait.json` (T3 Code). Bind the named repository to its trusted local clone with `--repo name=path`.
+
+For a new resumable lesson, author a JSON plan in the personal learning folder. Never include secrets. Use this shape.
 
 ```json
 {

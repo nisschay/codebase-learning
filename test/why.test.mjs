@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixtureRepo, cli } from './evidence-helpers.mjs';
@@ -29,7 +31,23 @@ test('why follows the lines through a rename to the commit that explains them', 
   assert.doesNotMatch(out, /## Tests/, 'why reads no code: tests are found by running without the lines');
   assert.match(out, /learn-code trace "<the test command>" --edit 'billing\/charging\.py:2-3=' --baseline/);
   assert.match(out, /Wrote these lines: Grace \(1\)/);
-  assert.match(out, /Written explanations exist: 1 commit message with a body/);
+  assert.match(out, /Limits of the evidence/);
   assert.doesNotMatch(out, /History explains nothing/);
 });
 
+
+test('history limits are visible and a subject can document the reason', t => {
+  const r = fixtureRepo([{ files: { 'run.sh': 'echo ok' }, message: 'Use ok because the client checks that exact text' },
+    { files: { 'other': 'x' }, author: 'Grace' }]);
+  t.after(r.cleanup);
+  const why = cli(['why', 'run.sh:1', '--no-gh'], { cwd: r.dir });
+  assert.match(why.out, /because the client/);
+  assert.doesNotMatch(why.out, /explains nothing/);
+  const cwd = path.join(path.dirname(r.dir), 'shallow');
+  execFileSync('git', ['clone', '-q', '--no-local', '--depth=1', r.dir, cwd]);
+  for (const args of [['why', 'run.sh:1', '--no-gh'], ['map'], ['who', 'run.sh', '--no-gh']]) {
+    const result = cli(args, { cwd });
+    assert.match(result.out, /shallow/i, result.err);
+    assert.doesNotMatch(result.out, /created the file|Knowledge held by one|Ask first:/);
+  }
+});

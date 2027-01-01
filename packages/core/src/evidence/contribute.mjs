@@ -3,7 +3,8 @@ import { parseArgs } from 'node:util';
 import { UsageError } from '../errors.mjs';
 import { openRepo } from './repo.mjs';
 import { snapshot } from './snapshot.mjs';
-import { withScratch, runBounded } from './scratch.mjs';
+import { withScratch } from './scratch.mjs';
+import { runOnce } from './probe.mjs';
 import { clipLines } from './md.mjs';
 
 const usage = `usage: learn-code contribute "<reproduction command>" --failure "<expected failure text>" --regression "<other command>"
@@ -35,17 +36,18 @@ export async function contributeCommand(argv) {
       execFileSync('git', ['restore', '--source=' + candidate.commit, '--worktree', '--',
         ...[...tests].map(file => ':(literal)' + file)], { cwd: wt });
     }
-    return runBounded(command, { cwd: wt, root: repo.root });
+    return runOnce(command, wt, '', 300, repo.root);
   });
-  const failed = (label, r) => {
+  const failed = (label, r, reason = 'failed') => {
     process.exitCode = 1;
-    console.log(label + ' failed (' + (r.timedOut ? 'timeout' : r.signal || 'exit ' + r.code) + ').');
+    console.log(label + ' ' + reason + ' (' + (r.timedOut ? 'timeout' : r.signal || 'exit ' + r.code) + ').');
+    if (r.failed.length) console.log(r.failed.slice(0, 10).join('\n'));
     console.log(clipLines(r.output.trim().split('\n').slice(-12).join('\n'), 12));
   };
   console.log('Base ' + base.commit + '\nWorking snapshot ' + candidate.commit);
   const before = await run(base, cmd, true);
-  if (before.timedOut || before.code !== 1 || !before.output.includes(v.failure))
-    return failed('Reproduction on HEAD with selected tests', before);
+  if (before.timedOut || !(before.code > 0 && before.code < 126) || !before.output.includes(v.failure))
+    return failed('Reproduction on HEAD', before, 'did not produce the expected failure');
   console.log('Reproduced - ' + v.failure);
   for (const [label, repo, command] of [
     ['Regression on HEAD', base, v.regression],
@@ -53,7 +55,7 @@ export async function contributeCommand(argv) {
     ['Regression on the edit', candidate, v.regression],
   ]) {
     const result = await run(repo, command);
-    if (result.timedOut || result.code !== 0) return failed(label, result);
+    if (result.timedOut || result.code !== 0 || result.failed.length) return failed(label, result);
     console.log(label + ' passed.');
   }
   console.log('Selected checks passed. Explain why the edit works and what the checks leave untested.');

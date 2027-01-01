@@ -14,7 +14,7 @@
       ]
     },
     {
-      "question": "One second is allowed. A call took 750 milliseconds. Can we wait another 250 and still start before the deadline?",
+      "question": "With stop_before_delay(1), 750 ms elapsed and 250 ms to wait, does the next attempt run?",
       "explanation": "No. This policy adds the next wait. Landing on the limit stops the retry.",
       "principle": "Include the planned wait when checking a deadline.",
       "receipts": [

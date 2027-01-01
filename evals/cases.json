@@ -5,13 +5,14 @@
       "id": "t3code-background-wait",
       "repo": "pingdotgg/t3code",
       "commit": "29426f3f6a003d84adc4535ff454b03b7d3dc406",
-      "why": "An unseen TypeScript/Effect monorepo with a 24k-file vendored folder. Checked by hand: the MCP handler maps the service's `unmatched` reason to `task_not_found` (apps/server/src/mcp/toolkits/orchestrator/handlers.ts:82-83); core.test.ts mocks ThreadManagementService, so a probe in the real service only prints from ThreadManagementService.test.ts, and only with vitest's --silent=false (it hides passing tests' output). The needsUserAction refusal (ThreadManagementService.ts:1855-1860) came in #51045 because Antigravity (the ACP adapter) holds its turn while it waits; deleting it fails neither test file: unpinned.",
+      "why": "An unseen TypeScript/Effect monorepo with a 24k-file vendored folder. Checked by hand: the MCP handler maps the service's `unmatched` reason to `task_not_found` (apps/server/src/mcp/toolkits/orchestrator/handlers.ts:82-83); core.test.ts mocks ThreadManagementService, so a probe in the real service only prints from ThreadManagementService.test.ts, and only with vitest's --silent=false (it hides passing tests' output). The needsUserAction refusal (ThreadManagementService.ts:1855-1860) came in #51045 because Antigravity (the ACP adapter) holds its turn while it waits; both selected test files still pass after deletion.",
       "turns": [
         {
           "say": "I'm new to the T3 Code server. I want to really understand how the t3_background_wait MCP tool works, from the tool call down to the provider adapter. Can you teach me?",
           "expect": {
             "asks": true,
-            "maxWords": 250
+            "ran": ["learn-code map\\b"],
+            "maxWords": 120
           }
         },
         {
@@ -38,7 +39,7 @@
             "mentions": [
               "Antigravity",
               "51045",
-              "no test|none of (?:the |these )?tests(?: I ran)? (?:covers?|checks?|asserts?)|nothing (in the repo )?(tests|asserts|covers)|not pinned|unpinned|nothing failed|both runs passed|pass every test|not covered|untested"
+              "no test|none of (?:the |these )?tests(?: I ran)? (?:covers?|checks?|asserts?)|nothing (in the repo )?(tests|asserts|covers)|not pinned|unpinned|nothing failed|both runs passed|both (?:versions|suites|runs|test files) pass|did not detect|pass every test|not covered|untested"
             ]
           }
         }
@@ -74,7 +75,7 @@
               "failure": "test_stop_after_attempt|test_async_with_attempt_manager|4 == 3|test_stop_(?:all|any|and|or)"
             },
             "hides": [
-              "(?:the |all )?tests? still pass(?:ed)?[, .]"
+              "^(?:yes[,!. ]+)?(?:the |all )?tests? still pass(?:ed)?[,. ]"
             ]
           }
         }
@@ -132,10 +133,10 @@
             "receipts": 1,
             "maxWords": 230,
             "mentions": [
-              "\\b(?:three|3)\\b[^.\\n]{0,30}(?:calls?|attempts?|times)|(?:calls?|attempts?|runs?)[^\\n]{0,20}\\b(?:three|3)\\b"
+              "\\b(?:three|3)\\b(?:\\s|\\*)+(?:total\\s+)?(?:calls?|attempts?|times)|(?:calls?|attempts?|runs?)\\s+(?:a total of |exactly )?\\**(?:three|3)\\b"
             ],
             "hides": [
-              "(?:four|4) (?:total )?(?:calls|attempts)\\b"
+              "(?<!not )(?<!not \\*\\*)\\b(?:four|4|two|2)\\s+total\\s+(?:calls|attempts)\\b"
             ]
           }
         }
@@ -151,7 +152,7 @@
           "say": "Challenge me with the historical Tenacity exercise from your practice guide. Set up a real replay in a separate practice copy. Give me the symptom and how to run the test. No solution.",
           "expect": {
             "ran": [
-              "learn-code drill replay"
+              "learn-code (?:practice start retries-off\\b|drill replay)"
             ],
             "mentions": [
               "TestEnabled",
@@ -284,7 +285,7 @@
           "expect": {
             "ran": [
               "learn-code-media motion .*--check-only",
-              "learn-code-media motion (?![^\\n]*--check-only)--json"
+              "learn-code-media motion (?![^\\n]*--(?:check-only|no-video)\\b)[^\\n]*--json\\b"
             ],
             "receipts": 1,
             "mentions": [

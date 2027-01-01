@@ -141,6 +141,7 @@ function whoReport(repo, targets, { useGh = true, top = 5 } = {}) {
   const people = knowers(repo, targets, { useGh });
   const out = [`# Who to ask: ${targets.map((t) => t.label).join(', ')}`, '',
     `From git at ${repo.commit.slice(0, 10)} (\`${repo.ref}\`)${repo.gh() ? ' and the reviews of its pull requests on GitHub' : ''}. Recent work counts more than old work; writing the exact lines counts most.`, ''];
+  if (repo.shallowWarning) out.push(repo.shallowWarning, '');
   if (!people.length) {
     out.push('Nobody found: no commit by a person touched this, at this ref.');
     return out.join('\n') + '\n';
@@ -150,7 +151,7 @@ function whoReport(repo, targets, { useGh = true, top = 5 } = {}) {
   if (people.length > top) out.push(`(${people.length - top} more people with less here; --top ${people.length} lists them)`, '');
   for (const t of targets.filter((x) => x.capped)) out.push(`(${t.label}: counted its newest ${MAX_COMMITS} commits.)`, '');
   const first = shown.find((p) => p.active) || shown[0];
-  out.push(`Ask first: **${display(first)}**: ${because(first)}.`);
+  if (!repo.shallowWarning) out.push(`Ask first: **${display(first)}**: ${because(first)}.`);
   if (!repo.gh()) out.push('', `GitHub was not checked: ${repo.ghWhy}. Reviewers are missing.`);
   return out.join('\n') + '\n';
 }

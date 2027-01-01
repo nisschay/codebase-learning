@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { CACHE, RUNS, HOME, expandHome } from './paths.mjs';
+import { CACHE, runFolder, slugify, HOME, expandHome } from './paths.mjs';
 import { validate, prepare, balanceQuiz, loadRuns } from './storyboard.mjs';
 import { withScratch } from 'learn-code/scratch';
 import { openRepo } from 'learn-code/repo';
@@ -15,7 +15,7 @@ import { knownRespellings } from './text.mjs';
 import { unknownWords } from './voice.mjs';
 import { layoutCheck } from './render.mjs';
 import { runClaude } from './claude.mjs';
-import { resolveCommit } from 'learn-code/git';
+import { checkoutFiles, resolveCommit } from 'learn-code/git';
 import { UsageError } from 'learn-code/errors';
 import { readLesson } from './read.mjs';
 import { finish } from './finish.mjs';
@@ -88,6 +88,10 @@ export async function learn(argv) {
   mode ??= 'watch';
   if (!['watch', 'read'].includes(mode)) throw new UsageError(`unknown --mode ${mode} (watch or read)`);
   for (const [k, set] of [['style', STYLES], ['depth', DEPTHS], ['audience', AUDIENCES]]) if (!set[brief[k]]) throw new UsageError(`unknown --${k} ${brief[k]} (one of ${Object.keys(set).join(', ')})`);
+  if (mode === 'read') {
+    const ignored = ['revise', 'quiz', 'no-quiz', 'style', 'no-video'].find(k => o[k] !== undefined);
+    if (ignored) throw new UsageError('--' + ignored + ' is only for videos.');
+  }
   if (!question && !pick) throw new UsageError('--question is required when not running interactively');
   if (o['dry-run']) { console.log(JSON.stringify({ mode, ...(pick ? { [pick]: o[pick] } : { question }), ...brief }, null, 2)); return; }
 
@@ -96,19 +100,18 @@ export async function learn(argv) {
     const n = String(o.pr).replace('#', '');
     const chain = stackOf(repo, n).filter((p) => !o.single || p.number === +n);
     log('pull requests: ' + chain.map((p) => `#${p.number} ${p.title}`).join('\n  then '));
-    source = prSource(repo, chain, CACHE);
+    source = prSource(repo, chain, CACHE, o.fresh);
   }
-  if (pick === 'changes') source = changesSource(repo, ref, o.changes, CACHE);
+  if (pick === 'changes') source = changesSource(repo, ref, o.changes, CACHE, o.fresh);
   if (source) log(`${source.style}: ${source.label} (${tilde(source.dir)})`);
   question ??= source.question;
   const src = source ? source.dir : snapshot(repo, commit);
   const claude = (prompt, opts) => runClaude(prompt, { model, budget: o.budget, cwd: src, log, ...opts });
 
   // ---------- 3. the run folder ----------
-  const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
   // Named after the repository too, so the same question about two repositories never shares a run.
   const slug = o.slug || [slugify(path.basename(repo)), ...(source ? [source.slug, brief.depth] : [slugify(question), mode === 'read' ? 'read' : brief.style, brief.depth])].join('-');
-  const run = path.join(RUNS, slug);
+  const run = runFolder(slug);
   fs.mkdirSync(run, { recursive: true });
   fs.writeFileSync(path.join(run, 'brief.json'), JSON.stringify({ question, mode, ...brief }, null, 2) + '\n');
   log(`${mode === 'read' ? 'Reading page' : source ? source.style : STYLES[brief.style].label}, ${DEPTHS[brief.depth].label.toLowerCase()}: "${question}"`);
@@ -126,11 +129,11 @@ export async function learn(argv) {
   const save = () => fs.writeFileSync(sbFile, JSON.stringify(sb, null, 2) + '\n');
   // `repoPath` lets `learn-code-media render --run` re-render without being told where the code is.
   const meta = { repo: repoName, repoPath: repo, ref, question, brief,
-    ...(source ? { commit: source.top, kind: source.kind, label: source.label, trees: source.trees, parents: source.parents, tags: source.tags, prs: source.prs } : { commit }) };
+    ...(source ? { sourceKey: source.key, commit: source.top, kind: source.kind, label: source.label, trees: source.trees, parents: source.parents, tags: source.tags, prs: source.prs } : { commit }) };
   // A saved storyboard is reused only when it is about the same code, asked the same way.
   const saved = fs.existsSync(sbFile) && !o.fresh ? JSON.parse(fs.readFileSync(sbFile, 'utf8')) : null;
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const stale = saved && (saved.repoPath !== repo ? 'another repository' : saved.commit !== meta.commit ? 'another commit' : saved.question !== question ? 'another question' : !same(saved.brief, brief) ? 'other choices' : null);
+  const stale = saved && (saved.repoPath !== repo ? 'another repository' : saved.commit !== meta.commit ? 'another commit' : saved.sourceKey !== meta.sourceKey ? 'updated source evidence' : saved.question !== question ? 'another question' : !same(saved.brief, brief) ? 'other choices' : null);
   // The run styles show real runs: Claude writes in a scratch checkout with the dependencies linked, may run
   // learn-code trace and why there, and every run is logged so the checks can hold each scene to it.
   const traces = path.join(run, 'traces');
@@ -201,14 +204,14 @@ function isGitRepo(dir) {
 
 // A read-only copy of the commit for Claude to read: no .git, no uncommitted files, nothing from other branches.
 function snapshot(repo, commit) {
-  const dir = path.join(CACHE, 'src-' + commit.slice(0, 12));
+  const dir = path.join(CACHE, 'checkout-' + commit);
   if (fs.existsSync(dir)) return dir;
   // Per process, so two runs on the same new commit don't extract into one folder; the first to finish wins.
   const tmp = `${dir}.part-${process.pid}`;
   fs.rmSync(tmp, { recursive: true, force: true });
   fs.mkdirSync(tmp, { recursive: true });
   try {
-    execFileSync('tar', ['-x', '-C', tmp], { input: execFileSync('git', ['-C', repo, 'archive', commit], { maxBuffer: 1 << 30 }) });
+    checkoutFiles(repo, commit, tmp);
   } catch (e) {
     fs.rmSync(tmp, { recursive: true, force: true });
     throw e;

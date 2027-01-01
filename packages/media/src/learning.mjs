@@ -92,12 +92,12 @@ export function researchPrompt(brief, ctx) {
     const read = (f) => fs.readFileSync(path.join(ROOT, 'prompts', f), 'utf8');
     template = read(ctx.source.intro) + '\n' + template.slice(template.indexOf('## What the viewer asked for'));
     template = template.slice(0, template.indexOf('## Code ranges')) + read('source-code.md') + template.slice(template.indexOf('## Narration'));
-    for (const [k, v] of Object.entries(ctx.source.vars || {})) template = template.replaceAll(`{{${k}}}`, v);
+    for (const [k, v] of Object.entries(ctx.source.vars || {})) template = template.replaceAll(`{{${k}}}`, () => v);
     lines[0] = `- Learning style: **${ctx.source.style}**. Follow the order in the opening section; within it, use the visuals that fit (compare for before and after, flow for a runtime path, status for state changes, steps or table for a timeline).`;
   }
   if (brief.depth === 'short') template = template.replace('4 to 10 stations', '2 to 4 stations');
   return template
-    .replaceAll('{{question}}', ctx.question).replaceAll('{{repo}}', ctx.repo).replaceAll('{{ref}}', ctx.ref).replaceAll('{{commit}}', ctx.commit.slice(0, 8))
+    .replaceAll('{{question}}', () => ctx.question).replaceAll('{{repo}}', () => ctx.repo).replaceAll('{{ref}}', () => ctx.ref).replaceAll('{{commit}}', ctx.commit.slice(0, 8))
     .replace('{{brief}}', () => lines.join('\n'))
     .replaceAll('{{scenes}}', `${d.scenes[0]} to ${d.scenes[1]}${brief.quiz ? ' (plus the quiz)' : ''}`)
     .replaceAll('{{words}}', `${d.words[0]} to ${d.words[1]}`)
